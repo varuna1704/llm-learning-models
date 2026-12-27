@@ -25,7 +25,7 @@ export const QUIZZES: { [topicId: string]: QuizQuestion[] } = {
       explanation: "SLMs (Small Language Models) are designed to have fewer parameters, making them cheap and fast enough to run locally or on resource-constrained devices."
     },
     {
-      question: "What is the primary feature of 'Reasoning Models' (like OpenAI's o1 or DeepSeek-R1)?",
+      question: "What is the primary feature of 'Reasoning Models' ?",
       options: [
         "They generate text much faster",
         "They run a chain of thought before returning the final token",
@@ -38,37 +38,37 @@ export const QUIZZES: { [topicId: string]: QuizQuestion[] } = {
   ],
   json_memory: [
     {
-      question: "Why is JSON a popular choice for persistent memory in simple agents?",
+      question: "Why does an assistant need memory outside the model?",
       options: [
-        "It is a compiled binary format",
-        "It is human-readable and standard across programming languages",
-        "It runs automatically on disk drives",
-        "It does not allow duplicate keys"
+        "The model forgets everything after each request",
+        "The model is too heavy",
+        "JSON is faster than Python",
+        "To make the replies longer"
       ],
-      correctAnswerIndex: 1,
-      explanation: "JSON is human-readable, lightweight, and easily serialized/deserialized in Python, JavaScript, and other languages."
+      correctAnswerIndex: 0,
+      explanation: "A model has no memory between requests. Your app has to save and return what matters."
     },
     {
-      question: "What is the risk of using a simple local file (like facts.json) as a database in a multi-user environment?",
+      question: "Why write to a temporary file first and then swap it in?",
       options: [
-        "JSON cannot store strings",
-        "Concurrent writes can corrupt the file",
-        "It requires a cloud connection",
-        "JSON files expire over time"
+        "It saves space",
+        "It encrypts the data",
+        "So a crash can't leave half a file",
+        "JSON requires it"
       ],
-      correctAnswerIndex: 1,
-      explanation: "Without transaction locks, concurrent writes from multiple processes can overwrite each other and corrupt the file."
+      correctAnswerIndex: 2,
+      explanation: "The swap happens in one step. Either the old file is there or the new one, never a broken one."
     },
     {
-      question: "When an agent loads its memory from a JSON file, what state does it represent in the agent loop?",
+      question: "When is a JSON file no longer enough?",
       options: [
-        "Tool execution",
-        "Reading long-term state/history on startup",
-        "Generating logits",
-        "BPE tokenization"
+        "After ten facts",
+        "When several people use it at the same time",
+        "When the facts are in Hindi",
+        "When the model changes"
       ],
       correctAnswerIndex: 1,
-      explanation: "Loading the JSON file on startup restores the agent's persistent memory state so it can recall facts from previous sessions."
+      explanation: "Two writers can overwrite each other. A database handles that safely."
     }
   ],
   token_embeddings_attention: [
@@ -143,107 +143,107 @@ export const QUIZZES: { [topicId: string]: QuizQuestion[] } = {
   ],
   rag: [
     {
-      question: "What is the primary benefit of RAG?",
+      question: "When is RAG the right choice?",
       options: [
-        "It fine-tunes the model's weights on private data",
-        "It grounds the model's answers in external reference documents",
-        "It speeds up token generation",
-        "It allows running models without RAM"
+        "Always",
+        "When there is too much text for the window, or it changes often",
+        "When the model is too polite",
+        "When you need a new writing style"
       ],
       correctAnswerIndex: 1,
-      explanation: "RAG retrieves context relevant to the user query and appends it to the prompt, ensuring factual, up-to-date responses without expensive training."
+      explanation: "If everything fits in the window, pasting it in with prompt caching is simpler."
     },
     {
-      question: "Why is document chunking necessary before indexing?",
+      question: "What does reranking do?",
       options: [
-        "To fit documents within the model's context window limits",
-        "To translate text to JSON",
-        "To remove stop words",
-        "To compress the files"
+        "Deletes old documents",
+        "Translates the question",
+        "Sorts the first results again with a more careful model",
+        "Cuts documents into passages"
+      ],
+      correctAnswerIndex: 2,
+      explanation: "A quick search finds many candidates. A slower model puts the best ones on top."
+    },
+    {
+      question: "The answer is wrong. What do you check first?",
+      options: [
+        "Whether the right passage was found at all",
+        "The font",
+        "The model's age",
+        "The number of users"
       ],
       correctAnswerIndex: 0,
-      explanation: "Models have strict context length limits, and chunking ensures that only the most relevant, sized snippets are injected."
-    },
-    {
-      question: "What component evaluates the similarity of the query vector to document vectors?",
-      options: [
-        "Tiktoken",
-        "Vector Database",
-        "System Prompt",
-        "Logits sampler"
-      ],
-      correctAnswerIndex: 1,
-      explanation: "Vector databases index high-dimensional dense embeddings to perform fast nearest-neighbor similarity searches."
+      explanation: "If the passage was never found, no model could have answered. Test the search on its own."
     }
   ],
   brain_agent_loop: [
     {
-      question: "What planning framework does the ReAct loop represent?",
+      question: "When is a fixed workflow better than an agent?",
       options: [
-        "Random Actions",
-        "Reasoning and Acting interleaved",
-        "Recursive Attention",
-        "Reaction-only prompting"
+        "When you want surprises",
+        "When the steps are always the same",
+        "When there are no users",
+        "Never"
       ],
       correctAnswerIndex: 1,
-      explanation: "ReAct coordinates agent reasoning ('Thought') and execution ('Action') in an alternating cycle to solve tasks."
+      explanation: "If you can list the steps beforehand, ordinary code is cheaper, faster and easier to test."
     },
     {
-      question: "What happens if an agent loop lacks an execution safety limit (max iterations)?",
+      question: "What stops an agent from looping forever?",
       options: [
-        "The model will crash instantly",
-        "It may enter an infinite loop of calling tools",
-        "The temperature increases",
-        "It runs out of storage"
+        "A maximum number of steps in your code",
+        "A polite prompt",
+        "A larger model",
+        "A lower temperature"
       ],
-      correctAnswerIndex: 1,
-      explanation: "Without a max iteration boundary, recursive failure states or loops can result in infinite tool calls and run up massive API bills."
+      correctAnswerIndex: 0,
+      explanation: "The limit has to be in your code, because the model may not notice that it is stuck."
     },
     {
-      question: "What serves as the 'short-term memory' in an agent loop?",
+      question: "Which action should wait for a person's approval?",
       options: [
-        "The persistent disk JSON file",
-        "The accumulated conversation context history in the prompt",
-        "The vector database",
-        "The BPE tokenizer dictionary"
+        "Reading a public web page",
+        "Adding two numbers",
+        "Sending an email to a customer",
+        "Looking up the weather"
       ],
-      correctAnswerIndex: 1,
-      explanation: "The running log of thoughts, actions, and observations in the prompt functions as the agent's short-term context."
+      correctAnswerIndex: 2,
+      explanation: "Sending, paying, deleting and publishing can't easily be undone."
     }
   ],
   tool_registry: [
     {
-      question: "Why do LLM tool registries require JSON schemas for functions?",
+      question: "Who runs the function when a model uses a tool?",
       options: [
-        "To encrypt the code parameters",
-        "To describe the function arguments so the LLM knows how to call it",
-        "To compile the function to WASM",
-        "To run unit tests"
+        "The model itself",
+        "The model's maker",
+        "Your own code",
+        "The browser, always"
       ],
-      correctAnswerIndex: 1,
-      explanation: "The LLM reads the description and properties in the JSON schema to structure the correct function arguments."
+      correctAnswerIndex: 2,
+      explanation: "The model only returns a name and arguments. Your code decides whether to run it."
     },
     {
-      question: "What is the role of the 'Dispatcher' in an agent architecture?",
+      question: "The model sends wrong arguments. What should your code do?",
       options: [
-        "To generate embeddings",
-        "To parse the model's tool call and execute the corresponding code",
-        "To change the temperature",
-        "To store vectors"
+        "Stop without a word",
+        "Send the error text back, so the model can correct itself",
+        "Guess the right values",
+        "Delete the tool"
       ],
       correctAnswerIndex: 1,
-      explanation: "The dispatcher matches the model's structured tool request to local functions, runs them, and formats the output back to the LLM."
+      explanation: "A clear error message is often enough for the model to fix its next request."
     },
     {
-      question: "If the LLM generates arguments that violate the JSON schema, what should the dispatcher do?",
+      question: "What does structured output guarantee?",
       options: [
-        "Fail silently and stop the agent",
-        "Catch the error and feed it back to the LLM to correct itself",
-        "Overwrite the arguments with defaults",
-        "Re-embed the query"
+        "That the facts are true",
+        "That the answer is short",
+        "That the answer is free",
+        "That the JSON fits your schema"
       ],
-      correctAnswerIndex: 1,
-      explanation: "Feeding the validation error back to the model allows it to correct its output structure in the next loop."
+      correctAnswerIndex: 3,
+      explanation: "The shape is guaranteed. The values can still be wrong, so test them too."
     }
   ],
   worked_examples: [
@@ -318,107 +318,107 @@ export const QUIZZES: { [topicId: string]: QuizQuestion[] } = {
   ],
   evaluation: [
     {
-      question: "What is a 'Gold Standard' or 'Ground Truth' dataset?",
+      question: "Where do the best test cases come from?",
       options: [
-        "A set of ideal prompts and expected outputs used to score models",
-        "A collection of API keys",
-        "A high-performance GPU cluster",
-        "An encryption algorithm"
+        "Real questions and mistakes that people reported",
+        "The model's own ideas only",
+        "Other companies' adverts",
+        "Random letters"
       ],
       correctAnswerIndex: 0,
-      explanation: "Ground truths provide a reference benchmark to measure model accuracy, precision, or safety metrics."
+      explanation: "Real cases show what your users do, and every reported mistake is a test you were missing."
     },
     {
-      question: "Why is LLM-as-a-Judge evaluation used?",
+      question: "Why run each case more than once?",
       options: [
-        "Because human evaluation is slow and exact text matching is too rigid",
-        "Because it is completely free",
-        "Because LLMs make zero evaluation errors",
-        "To compile Python scripts"
+        "To use up the budget",
+        "Because the first run is never counted",
+        "Because answers vary from run to run",
+        "To warm up the model"
       ],
-      correctAnswerIndex: 0,
-      explanation: "LLMs can grade complex text semantics on criteria like helpfulness, matching human preferences better than simple string distance."
+      correctAnswerIndex: 2,
+      explanation: "A case that passes two times out of three looks fine if you run it only once."
     },
     {
-      question: "What is the danger of evaluating prompts only on a single test prompt?",
+      question: "How should you check an agent that says 'I have cancelled the order'?",
       options: [
-        "It causes API rate limits",
-        "It leads to overfitting prompts to one example while degrading general performance",
-        "It disables self-attention",
-        "It corrupts the vector search index"
+        "Believe it",
+        "Look in the database to see whether the order is cancelled",
+        "Ask it again",
+        "Count the words"
       ],
       correctAnswerIndex: 1,
-      explanation: "Optimizing a prompt for one specific edge case can introduce regressions across other queries; evaluations require diverse datasets."
+      explanation: "Check the real result, not the sentence about it."
     }
   ],
   failure_modes: [
     {
-      question: "What is an LLM 'Hallucination'?",
+      question: "What does temperature 0 do for the truth of an answer?",
       options: [
-        "Generating grammatically incorrect sentences",
-        "Generating factual falsities with high confidence",
-        "Refusing to answer the user query",
-        "Calling tools with wrong schema types"
-      ],
-      correctAnswerIndex: 1,
-      explanation: "Hallucinations occur when a model predicts fluent but incorrect or non-existent claims."
-    },
-    {
-      question: "What is the primary cause of out-of-distribution schema drift?",
-      options: [
-        "Deploying a new model version that structures outputs differently than expected",
-        "Running out of disk space",
-        "Lowering the temperature to 0",
-        "Using too many vector databases"
+        "Nothing. It only makes answers more repeatable",
+        "It guarantees it",
+        "It halves the errors",
+        "It turns on web search"
       ],
       correctAnswerIndex: 0,
-      explanation: "Updating underlying LLMs can change how they structure JSON keys or formats, causing parsing failures."
+      explanation: "The likeliest words can still be wrong words."
     },
     {
-      question: "How does defensive engineering handle API rate limits?",
+      question: "Why add a random delay between retries?",
       options: [
-        "By resubmitting the request infinitely",
-        "Implementing exponential backoff with jitter and retries",
-        "Changing the temperature",
-        "Using open-weights models only"
+        "To look human",
+        "So that all clients don't come back at the same moment",
+        "To save memory",
+        "Because servers like random numbers"
       ],
       correctAnswerIndex: 1,
-      explanation: "Backoff pauses and retries requests after increasing wait times, preventing client throttling."
+      explanation: "Without it, everyone who failed together retries together, and the server is busy again."
+    },
+    {
+      question: "Which request should you not retry?",
+      options: [
+        "One that failed because the server was busy",
+        "One that timed out",
+        "One that was refused because the key is wrong",
+        "One that lost its connection"
+      ],
+      correctAnswerIndex: 2,
+      explanation: "It will fail in the same way every time. Fix the key instead."
     }
   ],
   security: [
     {
-      question: "What is a Prompt Injection attack?",
+      question: "What is indirect prompt injection?",
       options: [
-        "Stealing the model's weights",
-        "Malicious user inputs that hijack the model's system instructions",
-        "Intercepting HTTPS traffic",
-        "Flooding the server with requests"
+        "A user typing a rude message",
+        "An attack hidden in something the model reads, such as a web page or an email",
+        "A slow internet connection",
+        "A wrong password"
       ],
       correctAnswerIndex: 1,
-      explanation: "Prompt injection tricks the model into ignoring its preconfigured constraints and obeying hostile user commands instead."
+      explanation: "The user sees nothing unusual, which makes it more dangerous for agents."
     },
     {
-      question: "Why is running LLM-generated code directly on the host machine dangerous?",
+      question: "An agent reads private files, reads email from strangers and can send email. What is the best first step?",
       options: [
-        "It makes the model slow",
-        "Malicious code can access, delete, or leak private files and keys",
-        "It requires too much RAM",
-        "It changes the tokenizer vocabulary"
+        "Add 'be careful' to the prompt",
+        "Use a larger model",
+        "Block the word 'ignore'",
+        "Remove one of the three abilities or require approval for sending"
       ],
-      correctAnswerIndex: 1,
-      explanation: "Arbitrary generated code can execute system commands, access files, or open connections; it must be sandboxed."
+      correctAnswerIndex: 3,
+      explanation: "The three together allow a leak. Taking one away holds even when the model is fooled."
     },
     {
-      question: "How do XML tag delimiters help mitigate injection?",
+      question: "Where should permissions be checked?",
       options: [
-        "They encrypt the user inputs",
-        "They clearly demarcate untrusted user inputs from system instructions",
-        "They lower the temperature",
-        "They increase vector dimensions"
+        "In your code, with the user's own rights",
+        "In the system prompt",
+        "In the tool's description",
+        "In the chat window"
       ],
-      correctAnswerIndex: 1,
-      explanation: "Demarcators help the LLM maintain the distinction between structural instructions and raw text data."
+      correctAnswerIndex: 0,
+      explanation: "A prompt can be talked around. Code can't."
     }
   ],
   library_basics: [
@@ -454,6 +454,286 @@ export const QUIZZES: { [topicId: string]: QuizQuestion[] } = {
       ],
       correctAnswerIndex: 1,
       explanation: "Type hints enable static analysis tools (like mypy) and IDEs to flag type mismatches before runtime."
+    }
+  ],
+  how_models_learn: [
+    {
+      question: "What does a model learn to do during pretraining?",
+      options: [
+        "Answer questions politely",
+        "Guess the next token in real text",
+        "Search the web for facts",
+        "Follow a list of grammar rules"
+      ],
+      correctAnswerIndex: 1,
+      explanation: "Pretraining is one task repeated on a huge amount of text: guess the next token. Grammar, facts and some reasoning come out of that."
+    },
+    {
+      question: "Why do people compare two answers instead of writing the perfect one?",
+      options: [
+        "Writing is not allowed",
+        "Comparing makes the model smaller",
+        "Choosing the better answer is much easier than writing an ideal one",
+        "The model can only read short texts"
+      ],
+      correctAnswerIndex: 2,
+      explanation: "Most people can say which answer is better, even when they could not write a perfect one. Preference training uses that."
+    },
+    {
+      question: "Which task suits reinforcement learning with checked answers best?",
+      options: [
+        "Code that has to pass a set of tests",
+        "A poem about the sea",
+        "A friendly greeting",
+        "Choosing a favourite colour"
+      ],
+      correctAnswerIndex: 0,
+      explanation: "A program can run the tests and give a clear yes or no. A poem has no such check."
+    }
+  ],
+  modern_models: [
+    {
+      question: "What does the KV cache store?",
+      options: [
+        "The whole internet",
+        "Keys and values of earlier tokens",
+        "The user's password",
+        "Answers to common questions"
+      ],
+      correctAnswerIndex: 1,
+      explanation: "Earlier keys and values never change, so the model keeps them and only works out those of the newest token."
+    },
+    {
+      question: "A mixture-of-experts model lists 400B total and 20B active parameters. What must fit in memory?",
+      options: [
+        "Only the 20B active ones",
+        "Nothing, it runs in the cloud",
+        "Half of the total",
+        "All 400B, because any expert may be needed next"
+      ],
+      correctAnswerIndex: 3,
+      explanation: "The router can pick different experts for every token, so all of them have to be loaded. The active number mostly affects speed."
+    },
+    {
+      question: "What happens to the quality with speculative decoding, done properly?",
+      options: [
+        "It stays the same, only the speed changes",
+        "It drops by half",
+        "It becomes random",
+        "It depends on the screen size"
+      ],
+      correctAnswerIndex: 0,
+      explanation: "The large model checks every drafted token and keeps only those that fit its own chances."
+    }
+  ],
+  reasoning_models: [
+    {
+      question: "Why can writing out steps improve an answer?",
+      options: [
+        "It hides mistakes",
+        "Longer text is always better",
+        "Each token gives the model more work time, and later steps can build on earlier ones",
+        "It switches off attention"
+      ],
+      correctAnswerIndex: 2,
+      explanation: "The model does a fixed amount of work per token. More tokens before the answer means more work on the problem."
+    },
+    {
+      question: "You set a very low output limit on a reasoning model and get an empty answer. Why?",
+      options: [
+        "The thinking used up the limit",
+        "The model was offended",
+        "Temperature was too high",
+        "The question had a typing mistake"
+      ],
+      correctAnswerIndex: 0,
+      explanation: "Thinking tokens usually count towards the output limit, so nothing was left for the answer."
+    },
+    {
+      question: "What should a prompt for a reasoning model focus on?",
+      options: [
+        "Every small step in order",
+        "The goal, the limits and how the result is checked",
+        "Capital letters for important words",
+        "A long list of examples of wrong answers"
+      ],
+      correctAnswerIndex: 1,
+      explanation: "The model can plan the steps itself. It can't guess what a good result looks like for you."
+    }
+  ],
+  multimodal: [
+    {
+      question: "How does a model read a photo?",
+      options: [
+        "It asks a person to describe it",
+        "It reads the file name",
+        "It turns the photo into a sentence first, always",
+        "It cuts the photo into patches and turns each one into a vector"
+      ],
+      correctAnswerIndex: 3,
+      explanation: "The patches become vectors in the same space as words, so attention can connect the two."
+    },
+    {
+      question: "Which job needs the most careful checking?",
+      options: [
+        "Describing a sunset",
+        "Counting 43 similar beads in a tray",
+        "Writing alt text for a logo",
+        "Saying whether a photo shows a ring"
+      ],
+      correctAnswerIndex: 1,
+      explanation: "Exact counts of many similar objects are a known weak spot."
+    },
+    {
+      question: "Why should text inside a picture be treated as untrusted?",
+      options: [
+        "It can contain a prompt injection",
+        "It is always spelled wrongly",
+        "It uses too many tokens",
+        "Models can't read it"
+      ],
+      correctAnswerIndex: 0,
+      explanation: "A model reads words in a picture like any other text, including hidden orders."
+    }
+  ],
+  context_engineering: [
+    {
+      question: "Your answers are poor. What should you look at first?",
+      options: [
+        "The colour of the button",
+        "A larger model",
+        "The full request that was really sent to the model",
+        "The temperature"
+      ],
+      correctAnswerIndex: 2,
+      explanation: "Often a fact is missing or two instructions disagree. You only see that in the full request."
+    },
+    {
+      question: "Where should text that changes with every request go, if you use prompt caching?",
+      options: [
+        "At the end",
+        "At the very start",
+        "In the model name",
+        "It makes no difference"
+      ],
+      correctAnswerIndex: 0,
+      explanation: "The cache works up to the first difference. Put the stable part first and the changing part last."
+    },
+    {
+      question: "What is compaction?",
+      options: [
+        "Deleting the system prompt",
+        "Replacing an old part of the conversation with a summary",
+        "Using shorter words",
+        "Saving the model in 4 bits"
+      ],
+      correctAnswerIndex: 1,
+      explanation: "It frees space in the window while keeping decisions, open problems and names."
+    }
+  ],
+  mcp: [
+    {
+      question: "What problem does MCP solve?",
+      options: [
+        "Models are too large",
+        "Prompts are too short",
+        "Every app needed its own connection to every tool",
+        "Python is too slow"
+      ],
+      correctAnswerIndex: 2,
+      explanation: "With one common standard, a server is written once and works in any app that speaks MCP."
+    },
+    {
+      question: "How does the model know when to use your MCP tool?",
+      options: [
+        "From the tool's name, description and schema",
+        "From the size of the file",
+        "It tries every tool in turn",
+        "You have to press a button"
+      ],
+      correctAnswerIndex: 0,
+      explanation: "The docstring and type hints become the description and the schema, so they need to be clear."
+    },
+    {
+      question: "What changed in the July 2026 version of MCP?",
+      options: [
+        "Tools were removed",
+        "The opening handshake and sessions are gone, and each request stands on its own",
+        "It only works on phones now",
+        "It now belongs to one company"
+      ],
+      correctAnswerIndex: 1,
+      explanation: "Any copy of a server can answer any request, which makes servers easier to run on normal web hosting."
+    }
+  ],
+  fine_tuning_chapter: [
+    {
+      question: "Your shop's prices change every week. How should the model get them?",
+      options: [
+        "Fine-tune every week",
+        "Train a new model",
+        "Look them up when the question comes (RAG or a tool)",
+        "Raise the temperature"
+      ],
+      correctAnswerIndex: 2,
+      explanation: "Facts that change belong outside the model, where you can update them at once."
+    },
+    {
+      question: "What does LoRA train?",
+      options: [
+        "Every number in the model",
+        "Only the tokenizer",
+        "Nothing, it is a prompt",
+        "A small add-on beside the frozen model"
+      ],
+      correctAnswerIndex: 3,
+      explanation: "The original weights stay as they are. Two thin matrices are trained and their product is added."
+    },
+    {
+      question: "How do you find out whether fine-tuning helped?",
+      options: [
+        "Compare it with the original model and a good prompt on unseen examples",
+        "Check that the file is larger",
+        "Ask the tuned model",
+        "Look at the training examples only"
+      ],
+      correctAnswerIndex: 0,
+      explanation: "Only examples that were kept aside show whether it learned the task or just memorised the data."
+    }
+  ],
+  running_models: [
+    {
+      question: "How much memory do the weights of an 8-billion-parameter model need in 4 bits?",
+      options: [
+        "About 32 GB",
+        "About 4 GB",
+        "About 400 MB",
+        "About 80 GB"
+      ],
+      correctAnswerIndex: 1,
+      explanation: "4 bits is half a byte, and 8 billion times half a byte is 4 GB. The KV cache needs some more."
+    },
+    {
+      question: "What does quantization do?",
+      options: [
+        "Adds more layers",
+        "Translates the model",
+        "Stores each number with fewer digits",
+        "Removes the tokenizer"
+      ],
+      correctAnswerIndex: 2,
+      explanation: "The model gets smaller and faster, and a little less exact."
+    },
+    {
+      question: "When is an API usually the better choice?",
+      options: [
+        "When your use is low or goes up and down",
+        "When data may never leave your building",
+        "When you must run your own tuned model",
+        "When you have idle graphics cards"
+      ],
+      correctAnswerIndex: 0,
+      explanation: "A server costs money while it is idle. An API costs nothing while nobody uses it."
     }
   ]
 };

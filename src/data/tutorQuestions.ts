@@ -13,6 +13,11 @@ export const TUTOR_QUESTIONS: Record<string, string[]> = {
   function_calling: ['how can a model use tools', 'can an llm call an api', 'what is tool use'],
   temperature: ['how do I make answers more creative', 'why do I get a different answer each time', 'what does the temperature setting do'],
   hallucination: ['why do models make things up', 'why does ai give wrong answers', 'why does ai invent facts', 'why does a chatbot sound sure when it is wrong'],
+  kv_cache: ['why is the first word slow and the rest fast', 'what is the kv cache'],
+  quantization: ['what does 4 bit mean', 'what is a gguf file', 'how do I make a model smaller'],
+  lora: ['what is lora', 'what is qlora', 'what is an adapter'],
+  mixture_of_experts: ['what is moe', 'what are active parameters'],
+  distillation: ['how do small models learn from big ones'],
   fine_tuning: ['how do I train a model on my own data', 'what is the difference between fine-tuning and prompting', 'should I fine tune or use rag'],
 
   // Chapters
@@ -28,11 +33,23 @@ export const TUTOR_QUESTIONS: Record<string, string[]> = {
   evaluation: ['how do I test my ai app', 'how do I know if my prompt is good', 'how do I measure answer quality'],
   'failure-modes': ['what can go wrong with an llm app', 'how do I handle rate limits', 'how do I keep api costs low'],
   security: ['how do I stop prompt injection', 'what is prompt injection', 'is my chatbot safe from hackers', 'where should I store my api key'],
+  'how-models-learn': ['how is an llm trained', 'what is pretraining', 'what is rlhf', 'what is reinforcement learning', 'where does a model get its knowledge'],
+  'modern-models': ['what is new in modern transformers', 'why are new models faster'],
+  'reasoning-models': ['how do reasoning models work', 'when should I use thinking mode', 'what is chain of thought', 'should I turn on extended thinking'],
+  multimodal: ['how does ai understand images', 'how does a model read a picture', 'how does ai generate images', 'what is a diffusion model', 'can a model watch video'],
+  'context-engineering': ['what is context engineering', 'what should I put in the prompt', 'how do I handle a very long conversation'],
+  mcp: ['what is mcp', 'how do I build an mcp server', 'how do I connect my tool to claude or chatgpt'],
+  'fine-tuning': ['should I fine tune', 'how do I fine tune a model', 'how many examples do I need for fine tuning'],
+  'running-models': ['how much memory does a model need', 'how do I run a model on my laptop', 'what is ollama', 'should I host my own model'],
   'library-basics': ['which python libraries do I need', 'what python basics should I know'],
 
-  // Diagram nodes
   samp_temp: ['what is top p', 'what is top k', 'what is nucleus sampling'],
   models_open: ['can I run a model on my own computer', 'what are open weights', 'which model is free'],
   models_closed: ['what is a closed source model', 'why do I pay per token'],
-  models_reasoning: ['what is a reasoning model', 'why do some models think before answering']
+  models_reasoning: ['what is a reasoning model', 'why do some models think before answering'],
+  context_cache: ['how does prompt caching work', 'how do I make repeated prompts cheaper'],
+  reg_structured: ['how do I get json from a model', 'what is structured output'],
+  rag_chunks: ['how should I split documents into chunks', 'what chunk size should I use'],
+  modern_speed: ['what is speculative decoding'],
+  learn_rl: ['what is reward hacking']
 };
