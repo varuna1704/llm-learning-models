@@ -5,6 +5,7 @@ import path from 'node:path';
 import { CURRICULUM_FULL } from './curriculum_full';
 import { CURRICULUM } from '../src/data/curriculum';
 import { LABS } from '../src/data/labs';
+import { COURSE } from '../src/data/course';
 import { MODELS, MODELS_LAST_UPDATED } from '../src/data/models';
 import { allRoutes, getSeo } from '../src/seo';
 import { toPath, type Route } from '../src/router';
@@ -21,6 +22,7 @@ const topicLinks = () => list(CURRICULUM.map(t => `${link({ page: 'topic', topic
 
 function content(route: Route): string {
   if (route.page === 'home') return `<h2>Labs</h2>${labLinks()}<h2>Chapters</h2>${topicLinks()}`;
+  if (route.page === 'course') return COURSE.map(p => `<h2>${esc(p.title)}</h2><p>${esc(p.promise)}</p>${list(p.lessons.map(l => `${link(l.to, l.title)}: ${esc(l.desc)}`))}`).join('');
   if (route.page === 'labs') return route.lab ? '' : labLinks();
   if (route.page === 'models') {
     return `<p>Checked ${MODELS_LAST_UPDATED}.</p>` + list(MODELS.filter(m => m.status === 'current').map(m => `<strong>${esc(m.name)}</strong> (${esc(m.provider)}). ${esc(m.whyItMatters)}`));
@@ -49,7 +51,7 @@ function render(route: Route): string {
   html = set(html, /(<meta property="og:url" content=")[^"]*(")/, seo.canonical);
   html = set(html, /(<meta property="og:image" content=")[^"]*(")/, `${SITE_URL}/og.png`);
   if (route.page === 'notfound') html = html.replace('</title>', '</title>\n    <meta name="robots" content="noindex" />');
-  const nav = `<nav>${link({ page: 'home' }, 'Overview')} | ${link({ page: 'labs' }, 'Labs')} | ${link({ page: 'models' }, 'AI models')}</nav>`;
+  const nav = `<nav>${link({ page: 'home' }, 'Home')} | ${link({ page: 'course' }, 'Course')} | ${link({ page: 'labs' }, 'Labs')} | ${link({ page: 'models' }, 'AI models')}</nav>`;
   return html.replace('<div id="root"></div>', () =>
     `<div id="root"><div class="prerender"><h1>${esc(seo.heading)}</h1><p>${esc(seo.description)}</p>${content(route)}${nav}</div></div>`);
 }
