@@ -50,7 +50,7 @@ export const ChapterPage: React.FC<{ route: TopicRoute; onAskTutor: (q: string) 
     const watcher = new IntersectionObserver(entries => {
       entries.forEach(e => (e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id)));
       setVisible(root.nodes.find(n => seen.has(n.id))?.id ?? null);
-    }, { rootMargin: '-15% 0px -70% 0px' });
+    }, { rootMargin: '-120px 0px -60% 0px' });
     root.nodes.forEach(n => { const el = document.getElementById(n.id); if (el) watcher.observe(el); });
     return () => watcher.disconnect();
   }, [root, short]);
