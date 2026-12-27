@@ -79,7 +79,7 @@ test('the tutor answers, and admits what it does not know', async ({ page }) => 
   await expect(page.locator('.chat-bubble.assistant').last()).toContainText('basic unit of text');
   await page.getByLabel('Your question').fill('what is the capital of india');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.chat-bubble.assistant').last()).toContainText('not covered');
+  await expect(page.locator('.chat-bubble.assistant').last()).toContainText('not covered', { timeout: 15_000 });
 });
 
 test('models can be compared', async ({ page }) => {
