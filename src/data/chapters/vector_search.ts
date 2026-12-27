@@ -1,148 +1,74 @@
-import type { Topic } from '../curriculum';
+import { chapter } from '../chapter';
 
-export const vectorSearchTopic: Topic = {
-  id: 'vector_search_practice',
-  title: 'Vector Search in Practice',
-  slug: 'vector-search',
-  summary: 'Compare TF-IDF keyword overlap with sentence-transformers search, then scale up to enterprise vector databases.',
-  rootDiagramId: 'vector_search_root',
-  subDiagrams: {
-    vector_search_root: {
-      id: 'vector_search_root',
-      title: 'Vector Search Pipeline',
-      nodes: [
-        {
-          id: 'v_search_tfidf',
-          label: '1. TF-IDF Keyword Match',
-          x: 50,
-          y: 150,
-          width: 160,
-          height: 70,
-          type: 'process',
-          shortExplanation: 'Calculates term frequencies to score keyword overlap.',
-          simpleExplanation: 'Finds matching words to search notes, without understanding the meaning.',
-          detailedExplanation: `### 1. Learning Objective
-Compare Term Frequency-Inverse Document Frequency (TF-IDF) with dense semantic embeddings.
+export const vectorSearchTopic = chapter({
+  id: 'vector_search', slug: 'vector-search', root: 'vector_search_root',
+  title: 'Search by words and by meaning',
+  summary: 'Keyword search compared with embeddings, from a small script to a vector database.',
+  steps: [
+    {
+      id: 'v_search_tfidf', label: 'Search by words', type: 'process',
+      shortExplanation: 'Count shared words, and give rare words more weight.',
+      simpleExplanation: 'Like the index at the back of a book. Fast and exact, but it only finds the word you typed.',
+      detailedExplanation: `**TF-IDF** and its improved version **BM25** score a text higher when it contains your words often, and when those words are rare elsewhere. "Order 1182" is a strong clue, "the" is none.
 
-### 2. Concept (What is it?)
-TF-IDF is a statistical sparse-vector search technique that scores how important a word is to a document in a collection.
-
-### 3. Why do we need it?
-Without it, you have no local fallback if the user's machine cannot load deep sentence-transformer models.
-
-### 4. Real-Life Analogy
-Like using an index at the back of a textbook. You look up the exact word "cappuccino" and find page numbers. If the book says "coffee" instead, you will miss it because the exact spelling doesn't match.
-
-### 5. Without It
-If embedding servers are offline, local semantic searches will crash.
-
-### 6. Install
-\`\`\`bash
-pip install scikit-learn
-\`\`\`
-
-### 7. Syntax
+### Example
 \`\`\`python
-from sklearn.feature_extraction.text import TfidfVectorizer
-vec = TfidfVectorizer()
-sparse_matrix = vec.fit_transform(documents)
-\`\`\`
-
-### 8. Example
-\`\`\`python
-# Simple TF-IDF comparison
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-docs = ["I love warm coffee", "The stock market is down"]
-vectorizer = TfidfVectorizer()
-tfidf = vectorizer.fit_transform(docs)
-query = vectorizer.transform(["I need coffee"])
-print(cosine_similarity(query, tfidf)) # Match score
-\`\`\``
-        },
-        {
-          id: 'v_search_dense',
-          label: '2. Dense Semantic Search',
-          x: 250,
-          y: 150,
-          width: 160,
-          height: 70,
-          type: 'process',
-          shortExplanation: 'Encodes entire sentence meanings using dense vectors.',
-          simpleExplanation: 'Uses coordinate vectors to find notes matching the meaning of your question.',
-          detailedExplanation: `### 9. Example Code (Dense vs Sparse)
+notes = ["Delivery takes 3 to 5 days", "Clean silver with a soft cloth"]
+vec = TfidfVectorizer()
+table = vec.fit_transform(notes)
+print(cosine_similarity(vec.transform(["how long is delivery"]), table))
+\`\`\`
+
+### Good at
+Names, product codes, error messages and quotes.`
+    },
+    {
+      id: 'v_search_dense', label: 'Search by meaning', type: 'process',
+      shortExplanation: 'Turn the question and every text into vectors, and find the closest ones.',
+      simpleExplanation: 'You ask for "shipping time" and it finds the note about delivery.',
+      detailedExplanation: `### Example
 \`\`\`python
-# Hybrid Search Logic
-def search(query, docs):
-    try:
-        # Try dense sentence-transformers
-        return dense_search(query, docs)
-    except ImportError:
-        # Fallback to TF-IDF
-        return tfidf_search(query, docs)
+from sentence_transformers import SentenceTransformer
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+notes = ["Delivery takes 3 to 5 days", "Clean silver with a soft cloth"]
+scores = model.similarity(model.encode("shipping time"), model.encode(notes))
+print(scores)     # the first note wins, without one shared word
 \`\`\`
 
-### 10. Behind the Scenes
-- **Sparse vectors** (TF-IDF) contain thousands of dimensions but mostly zeros, encoding only keyword frequencies.
-- **Dense vectors** (sentence-transformers) represent compressed semantic concepts in 384 dimensions filled with non-zero decimals.
+### Weak spots
+- Exact codes. "Order 1182" and "Order 1128" look almost the same.
+- The word "not". "With nuts" and "without nuts" are close neighbours.
 
-### 11. Project Usage
-Implemented in \`rag.py\` as the dynamic search pipeline of the personal AI assistant.
+### Use both
+**Hybrid search** runs both and merges the two lists. For most real projects this is the best starting point.`
+    },
+    {
+      id: 'v_search_prod', label: 'Millions of texts', type: 'database',
+      shortExplanation: 'A vector database finds close neighbours without comparing every vector.',
+      simpleExplanation: 'In a big city you ask someone in the right district. You don’t knock on every door.',
+      detailedExplanation: `Up to some tens of thousands of texts, comparing all of them is quick enough. Beyond that, an index such as **HNSW** links each vector to its neighbours and jumps from one to the next. It can miss a result now and then, and is far faster.
 
-### 12. Code Walkthrough
-- \`rag.py\` builds a note search index on startup.
-- If sentence-transformers loads, it calculates cosine similarity between the query vector and note vectors.
-- If it fails, it runs the TF-IDF matching engine as a fallback.
+### Which one?
+| Situation | Try |
+| --- | --- |
+| A small project | A NumPy array in memory |
+| You already use PostgreSQL | The pgvector extension |
+| Very many texts and heavy use | A dedicated service such as Qdrant, Weaviate or Pinecone |
 
-### 13. Visual Flow
-\`\`\`
-Query -> Check imports -> [Transformer EMB] or [TF-IDF fallback] -> Compute Similarity -> Return results
-\`\`\``
-        },
-        {
-          id: 'v_search_prod',
-          label: '3. Production Scales',
-          x: 450,
-          y: 150,
-          width: 150,
-          height: 70,
-          type: 'database',
-          shortExplanation: 'Scales database up to Pinecone, pgvector, or Weaviate.',
-          simpleExplanation: 'Moving from local files to professional databases designed for millions of items.',
-          detailedExplanation: `### 14. Common Mistakes
-- Relying exclusively on TF-IDF when synonym matches are critical.
-- Keeping indexes in memory instead of saving them, causing recalculation delays on every script run.
+### Common mistakes
+- Making the vectors again at every start. Save them.
+- Changing the embedding model and keeping the old vectors. All texts must be embedded again.
 
-### 15. Mini Exercise
-Build a script that calculates TF-IDF scores for 3 sentences.
+### Try it yourself
+- Write five notes and ten questions. Count how often each kind of search puts the right note first.
 
-### 16. Challenge
-Write a hybrid search function that calculates both TF-IDF and dense similarity, normalizing and adding the scores together.
-
-### 17. LLM Connection
-#### Level 1: Python Basics
-Basic array lists.
-#### Level 2: My Project
-Creating the local fallback logic in \`rag.py\`.
-#### Level 3: Production AI
-Setting up cloud-hosted Pinecone vector databases or pgvector extensions in PostgreSQL.
-
-### 18. Interview Questions
-- Contrast sparse vectors with dense vectors.
-- When is a hybrid keyword-semantic search preferred in production?
-
-### 19. Summary
-Local searches use TF-IDF or dense sentence-transformers, scaling to cloud vector DBs for enterprise apps.
-
-### 20. What's Next
-Next, we examine the Evaluation chapter to measure RAG retrieval performance.`
-        }
-      ],
-      edges: [
-        { from: 'v_search_tfidf', to: 'v_search_dense', animated: true },
-        { from: 'v_search_dense', to: 'v_search_prod', animated: true }
-      ]
+### Interview questions
+- When does search by words beat search by meaning?
+- Why does an HNSW index sometimes miss the best result?`
     }
-  }
-};
+  ]
+});

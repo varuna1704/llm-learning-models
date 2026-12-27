@@ -15,6 +15,7 @@
   "rewrites": [{ "source": "/topic/:slug/node/:node", "destination": "/topic/:slug/index.html" }],
   "headers": [
     { "source": "/models/Xenova/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] },
+    { "source": "/tiny/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] },
     {
       "source": "/(.*)",
       "headers": [

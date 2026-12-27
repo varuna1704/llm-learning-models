@@ -1,132 +1,46 @@
 import React, { useState } from 'react';
 import { recordLabStep } from '../../data/progress';
+import { Note } from './kit';
 
-interface AgentStep {
-  step: number;
-  phase: 'Thought' | 'Action' | 'Observation' | 'Final Answer';
-  content: string;
-  color: string;
-}
+type Entry = { who: 'You' | 'Model' | 'Tool' | 'Code'; text: string; code?: boolean };
+interface Turn { entry: Entry; ask?: boolean }
 
-const SAMPLE_AGENT_TRACE: AgentStep[] = [
-  {
-    step: 1,
-    phase: 'Thought',
-    content: 'The user wants to know the current weather in Tokyo and convert 100 USD to JPY. I need to call the weather API and currency API.',
-    color: '#2f6de0'
-  },
-  {
-    step: 2,
-    phase: 'Action',
-    content: 'Call tool `get_weather(city="Tokyo")` and `get_exchange_rate(from="USD", to="JPY")`.',
-    color: '#0f7f8c'
-  },
-  {
-    step: 3,
-    phase: 'Observation',
-    content: 'Weather API: 22°C, Partly Cloudy. Currency API: 1 USD = 154.5 JPY.',
-    color: '#b7710a'
-  },
-  {
-    step: 4,
-    phase: 'Thought',
-    content: 'I now have all necessary observations to form the final answer. 100 USD equals 15,450 JPY.',
-    color: '#2f6de0'
-  },
-  {
-    step: 5,
-    phase: 'Final Answer',
-    content: 'The current weather in Tokyo is 22°C and partly cloudy. 100 USD is currently equal to 15,450 JPY.',
-    color: '#12805c'
-  }
+const GOAL = 'Order 1182 arrived broken. Please sort it out.';
+const PLAN: Turn[] = [
+  { entry: { who: 'Model', text: 'I need to see the order first.\nget_order(order_id="1182")', code: true } },
+  { entry: { who: 'Tool', text: '{"id": "1182", "item": "silver ring", "price": 499, "delivered": "2 days ago"}', code: true } },
+  { entry: { who: 'Model', text: 'Delivered 2 days ago. I will check the return rule.\nsearch_notes(query="broken item")', code: true } },
+  { entry: { who: 'Tool', text: '"Broken items: refund or replacement within 7 days."', code: true } },
+  { entry: { who: 'Model', text: 'It is inside the 7 days. I would like to refund it.\nrefund(order_id="1182", amount=499)', code: true }, ask: true }
 ];
 
 export const AgentLab: React.FC = () => {
-  const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
-
-  const currentStep = SAMPLE_AGENT_TRACE[activeStepIdx];
+  const [at, setAt] = useState(0);
+  const [decision, setDecision] = useState<'yes' | 'no' | null>(null);
+  const log: Entry[] = [{ who: 'You', text: GOAL }, ...PLAN.slice(0, at).map(p => p.entry)];
+  const waiting = at > 0 && PLAN[at - 1].ask && decision === null;
+  if (decision === 'yes') log.push({ who: 'Code', text: 'A person approved the refund. The function runs.' }, { who: 'Tool', text: '{"refunded": 499}', code: true }, { who: 'Model', text: 'I’m sorry the ring arrived broken. I have refunded 499 rupees for order 1182.' });
+  if (decision === 'no') log.push({ who: 'Code', text: 'A person refused. The refund does not run, and the model is told why: "Offer a replacement first."' }, { who: 'Model', text: 'I’m sorry the ring arrived broken. Would you like a new one? If you prefer, I can ask for a refund instead.' });
+  const steps = log.filter(e => e.who === 'Model').length;
+  const act = (fn: () => void) => { fn(); recordLabStep('agent'); };
 
   return (
-    <div className="lab-card">
-      <div style={{ marginBottom: '1rem' }}>
-        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-          An agent repeats a simple loop: think, use a tool, read the result, think again. Step through one example. The weather and exchange rate in it are made up.
-        </p>
-      </div>
-
-      {/* Execution Controls */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-        {SAMPLE_AGENT_TRACE.map((s, idx) => (
-          <button
-            key={idx}
-            aria-pressed={activeStepIdx === idx}
-            className={`btn ${activeStepIdx === idx ? 'btn-primary' : ''}`}
-            onClick={() => {
-              setActiveStepIdx(idx);
-              recordLabStep('agent');
-            }}
-            style={{ fontSize: '0.9rem' }}
-          >
-            Step {s.step}: {s.phase}
-          </button>
-        ))}
-      </div>
-
-      {/* Step Inspector Card */}
-      <div style={{
-        padding: '1.25rem',
-        borderRadius: '10px',
-        backgroundColor: 'var(--bg-darker)',
-        border: `1.5px solid ${currentStep.color}`,
-        marginBottom: '1.5rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-          <div>
-            <span style={{ fontSize: '0.9rem', color: currentStep.color, fontWeight: 800, textTransform: 'uppercase' }}>
-              Step {currentStep.step} of 5
-            </span>
-            <h4 style={{ color: '#fff', fontSize: '1.1rem', fontFamily: 'var(--font-display)', margin: 0 }}>
-              {currentStep.phase}
-            </h4>
-          </div>
+    <>
+      <ol className="log" aria-live="polite">
+        {log.map((e, i) => <li key={i} className={e.who.toLowerCase()}><strong>{e.who}</strong><p className={e.code ? 'code' : ''}>{e.text}</p></li>)}
+      </ol>
+      {waiting ? (
+        <div className="approve" role="group" aria-label="Approval">
+          <p><strong>Your code stops here.</strong> A refund moves money, so it needs a person.</p>
+          <button type="button" className="btn btn-primary" onClick={() => act(() => setDecision('yes'))}>Approve the refund</button>
+          <button type="button" className="btn" onClick={() => act(() => setDecision('no'))}>Refuse, offer a new ring</button>
         </div>
-
-        <div style={{
-          padding: '1rem',
-          borderRadius: '8px',
-          backgroundColor: 'var(--bg-code)',
-          border: '1px solid var(--border-color)',
-          color: 'var(--text-primary)',
-          fontSize: '0.9rem',
-          lineHeight: 1.5
-        }}>
-          {currentStep.content}
-        </div>
-      </div>
-
-      {/* Next/Prev Navigation */}
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <button
-          className="btn"
-          disabled={activeStepIdx === 0}
-          onClick={() => setActiveStepIdx(prev => Math.max(0, prev - 1))}
-          style={{ opacity: activeStepIdx === 0 ? 0.5 : 1 }}
-        >
-          Previous step
-        </button>
-
-        <button
-          className="btn btn-primary"
-          disabled={activeStepIdx === SAMPLE_AGENT_TRACE.length - 1}
-          onClick={() => {
-            setActiveStepIdx(prev => Math.min(SAMPLE_AGENT_TRACE.length - 1, prev + 1));
-            recordLabStep('agent');
-          }}
-          style={{ opacity: activeStepIdx === SAMPLE_AGENT_TRACE.length - 1 ? 0.5 : 1 }}
-        >
-          Next step
-        </button>
-      </div>
-    </div>
+      ) : decision === null ? (
+        <button type="button" className="btn btn-primary" onClick={() => act(() => setAt(a => a + 1))}>{at % 2 === 0 ? 'Let the model decide' : 'Run the tool'}</button>
+      ) : (
+        <button type="button" className="btn" onClick={() => { setAt(0); setDecision(null); }}>Start again</button>
+      )}
+      <Note>Model steps so far: {steps}. The model only <em>asks</em> for a tool. Your code runs it, and the result goes back to the model. This is a written example, and the order is made up.</Note>
+    </>
   );
 };

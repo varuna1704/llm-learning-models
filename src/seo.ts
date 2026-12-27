@@ -16,10 +16,18 @@ export function getSeo(route: Route): Seo {
   if (route.page === 'topic') {
     const topic = CURRICULUM.find(t => t.slug === route.topic)!;
     return {
-      title: `${topic.title} explained with a diagram | ${SITE_NAME}`,
+      title: `${topic.title} | ${SITE_NAME}`,
       description: topic.summary,
       heading: topic.title,
       canonical: canonical({ page: 'topic', topic: topic.slug })
+    };
+  }
+  if (route.page === 'course') {
+    return {
+      title: `Free LLM course: ${CURRICULUM.length} chapters and ${LABS.length} labs | ${SITE_NAME}`,
+      description: 'Learn how language models read, write and are trained, then build with prompts, RAG, tools, MCP and agents. Updated December 2026.',
+      heading: 'The course',
+      canonical: canonical(route)
     };
   }
   if (route.page === 'labs' && route.lab) {
@@ -46,9 +54,9 @@ export function getSeo(route: Route): Seo {
     return { title: `Page not found | ${SITE_NAME}`, description: 'This page does not exist.', heading: 'Page not found', canonical: SITE_URL + '/' };
   }
   return {
-    title: `${SITE_NAME} | Learn how large language models work`,
-    description: `Learn how large language models work with ${CURRICULUM.length} clickable diagrams, ${LABS.length} interactive labs, quizzes and a tutor that searches the lessons.`,
-    heading: 'Learn how large language models actually work',
+    title: `${SITE_NAME} | See how a language model thinks`,
+    description: `A real small language model runs on this page. Touch any word to see why it wrote it, then learn how LLMs work with ${CURRICULUM.length} free chapters and ${LABS.length} labs.`,
+    heading: 'Read a language model’s mind',
     canonical: SITE_URL + '/'
   };
 }
@@ -58,6 +66,7 @@ export const allRoutes = (): Route[] => [
   { page: 'labs' },
   ...LABS.map((l): Route => ({ page: 'labs', lab: l.id })),
   { page: 'models' },
+  { page: 'course' },
   ...CURRICULUM.map((t): Route => ({ page: 'topic', topic: t.slug }))
 ];
 

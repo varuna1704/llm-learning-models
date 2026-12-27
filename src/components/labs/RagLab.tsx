@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { recordLabStep } from '../../data/progress';
 import { keywordSearch, type LessonDoc } from '../../lib/search';
+import { Note, TextField } from './kit';
 
 const note = (id: string, short: string): LessonDoc => ({ type: 'glossary', id, title: '', short });
 const NOTES: LessonDoc[] = [
@@ -18,33 +19,25 @@ export const RagLab: React.FC = () => {
   const scores = NOTES.map(n => ({ note: n, score: Math.min(1, ranked.find(r => r.doc.id === n.id)?.score || 0) })).sort((a, b) => b.score - a.score);
   const found = scores.filter(s => s.score >= 0.3).slice(0, 2);
 
-  const ask = (q: string) => { setQuestion(q); recordLabStep('rag'); };
-
   return (
-    <div className="lab-card">
-      <p>The notes below belong to a small shop. A language model has never seen them, so it can only answer well if the right note is added to its prompt.</p>
+    <>
       <div className="chip-row">
-        {QUESTIONS.map(q => <button type="button" key={q} className="btn" aria-pressed={q === question} onClick={() => ask(q)}>{q}</button>)}
+        {QUESTIONS.map(q => <button type="button" key={q} className="btn" aria-pressed={q === question} onClick={() => { setQuestion(q); recordLabStep('rag'); }}>{q}</button>)}
       </div>
-      <label className="field">Or type your own question
-        <input type="text" value={question} onChange={e => setQuestion(e.target.value)} onBlur={() => recordLabStep('rag')} />
-      </label>
+      <TextField lab="rag" label="Or type your own question" value={question} onChange={setQuestion} />
       <div className="lab-cols">
         <div>
-          <h2>1. Search the notes</h2>
+          <h2>1. Search the shop’s notes</h2>
           <ul className="note-list">
             {scores.map(({ note: n, score }) => (
-              <li key={n.id} className={found.some(f => f.note.id === n.id) ? 'found' : ''}>
-                <span>{n.short}</span><strong>{Math.round(score * 100)}%</strong>
-              </li>
+              <li key={n.id} className={found.some(f => f.note.id === n.id) ? 'found' : ''}><span>{n.short}</span><strong>{Math.round(score * 100)}%</strong></li>
             ))}
           </ul>
-          <p className="lab-note">This lab compares words. Real RAG systems compare meaning with embeddings, so they also find “shipping” when the note says “delivery”.</p>
         </div>
         <div>
           <h2>2. Build the prompt</h2>
           <label className="check"><input type="checkbox" checked={useNotes} onChange={e => { setUseNotes(e.target.checked); recordLabStep('rag'); }} /> Add the notes that were found</label>
-          <pre tabIndex={0}><code>{useNotes
+          <pre className="wrap" tabIndex={0}><code>{useNotes
             ? `Answer using only these notes.\nIf they don't have the answer, say so.\n\nNotes:\n${found.length ? found.map(f => `- ${f.note.short}`).join('\n') : '(nothing found)'}\n\nQuestion: ${question}`
             : `Question: ${question}`}</code></pre>
           <h2>3. What to expect</h2>
@@ -55,6 +48,7 @@ export const RagLab: React.FC = () => {
           </p>
         </div>
       </div>
-    </div>
+      <Note>This lab compares words. Real systems also compare meaning with embeddings, so they find “shipping” when the note says “delivery”.</Note>
+    </>
   );
 };

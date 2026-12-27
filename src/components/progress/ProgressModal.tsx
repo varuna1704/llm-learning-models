@@ -24,7 +24,6 @@ export const ProgressModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           const unlocked = isUnlocked(badge, progress);
           return (
             <li key={badge.id} className={unlocked ? 'unlocked' : ''}>
-              <span className="badge-icon" aria-hidden="true">{badge.icon}</span>
               <strong>{badge.title}</strong>
               <p>{badge.description}</p>
               <small>{unlocked ? 'Unlocked' : `${done} of ${badge.labs.length} done`}</small>

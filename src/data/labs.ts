@@ -1,25 +1,27 @@
 export interface LabMeta {
   id: string;
   title: string;
-  category: 'Text in' | 'Inside the model' | 'Text out' | 'Building with it' | 'Keeping it safe';
   desc: string;
+  /** True when the numbers come from the small model that runs on this page. */
+  live: boolean;
 }
 
 export const LABS: LabMeta[] = [
-  { id: 'tokenizer', title: 'Tokenizer', category: 'Text in', desc: 'Split a sentence into tokens and see the number each token becomes.' },
-  { id: 'embedding', title: 'Embeddings', category: 'Text in', desc: 'See how words with similar meanings sit close together on a map.' },
-  { id: 'positional', title: 'Positional encoding', category: 'Text in', desc: 'Find out how a model knows which word came first.' },
-  { id: 'attention', title: 'Self-attention', category: 'Inside the model', desc: 'Click a word to see which other words it looks at.' },
-  { id: 'multihead', title: 'Multi-head attention', category: 'Inside the model', desc: 'Compare what four attention heads focus on in one sentence.' },
-  { id: 'transformer', title: 'Transformer block', category: 'Inside the model', desc: 'Take one block apart: attention, normalisation and feed-forward.' },
-  { id: 'nexttoken', title: 'Next-token prediction', category: 'Text out', desc: 'Turn raw scores into the chance of each next word.' },
-  { id: 'sampling', title: 'Sampling', category: 'Text out', desc: 'Move temperature, Top-K and Top-P and watch the chances change.' },
-  { id: 'context', title: 'Context window', category: 'Text out', desc: 'Fill the window and see which words get forgotten.' },
-  { id: 'prompting', title: 'Prompt engineering', category: 'Building with it', desc: 'Compare four versions of a prompt, from vague to precise.' },
-  { id: 'rag', title: 'RAG pipeline', category: 'Building with it', desc: 'Ask a question and see which notes get picked for the prompt.' },
-  { id: 'agent', title: 'Agent loop', category: 'Building with it', desc: 'Step through an agent that thinks, uses a tool and answers.' },
-  { id: 'hallucination', title: 'Hallucination', category: 'Keeping it safe', desc: 'See why a model can sound sure and still be wrong.' },
-  { id: 'security', title: 'Prompt injection', category: 'Keeping it safe', desc: 'Watch an injection attack, then see the defence.' }
+  { id: 'tokenizer', title: 'Tokenizer', live: true, desc: 'Watch a sentence being joined, piece by piece, into the tokens a model reads.' },
+  { id: 'embedding', title: 'Embeddings', live: true, desc: 'See how words with similar meanings end up close together.' },
+  { id: 'positional', title: 'Positional encoding', live: true, desc: 'Turn the clock hands that tell a model which word came first.' },
+  { id: 'attention', title: 'Self-attention', live: true, desc: 'Click a word to see which earlier words the model looks at.' },
+  { id: 'multihead', title: 'Multi-head attention', live: true, desc: 'Compare what 8 attention heads look at in the same sentence.' },
+  { id: 'transformer', title: 'Transformer block', live: true, desc: 'Ask the model for its best guess after every layer, and see it change its mind.' },
+  { id: 'nexttoken', title: 'Next-token prediction', live: true, desc: 'Write a sentence with the model by choosing from its own guesses.' },
+  { id: 'sampling', title: 'Sampling', live: true, desc: 'Move temperature, Top-K and Top-P and watch real chances change.' },
+  { id: 'context', title: 'Context window', live: true, desc: 'Take away what the model can see, and find out what it forgets.' },
+  { id: 'shrink', title: 'Shrink the model', live: true, desc: 'Round the model’s numbers to fewer bits until its stories fall apart.' },
+  { id: 'prompting', title: 'Prompt engineering', live: false, desc: 'Compare four versions of a prompt, from vague to precise.' },
+  { id: 'rag', title: 'RAG pipeline', live: false, desc: 'Ask a question and see which notes get picked for the prompt.' },
+  { id: 'agent', title: 'Agent loop', live: false, desc: 'Run an agent one step at a time, and decide what it may do.' },
+  { id: 'hallucination', title: 'Hallucination', live: true, desc: 'Ask the small model for facts it never learned, and see how sure it sounds.' },
+  { id: 'security', title: 'Prompt injection', live: false, desc: 'Hide an order in a harmless email, then see which defences hold.' }
 ];
 
 export const LAB_IDS = LABS.map(l => l.id);

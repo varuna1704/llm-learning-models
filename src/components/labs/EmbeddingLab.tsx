@@ -1,190 +1,107 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { recordLabStep } from '../../data/progress';
+import { loadEmbedder, type Embedder } from '../../lib/embedder';
+import { Waiting } from '../../tiny/view';
+import { Note } from './kit';
 
-interface VectorWord {
-  word: string;
-  x: number;
-  y: number;
-  category: 'monarch' | 'animal' | 'technology' | 'custom';
+interface Word { word: string; vector: Float32Array; x: number; y: number }
+interface WordFile { words: string[]; dims: number; mean: number[]; axes: [number[], number[]]; vectors: string }
+
+let embedder: Promise<Embedder> | null = null;
+const dot = (a: ArrayLike<number>, b: ArrayLike<number>) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+
+const W = 640, H = 420;
+/** Pushes labels apart just enough to read them. */
+function spread(points: { word: string; x: number; y: number }[]) {
+  const out = points.map(p => ({ ...p }));
+  for (let round = 0; round < 200; round++) {
+    for (let i = 0; i < out.length; i++) for (let j = 0; j < i; j++) {
+      const a = out[i], b = out[j];
+      const needX = (a.word.length + b.word.length) * 4 + 14, dx = a.x - b.x, dy = a.y - b.y;
+      if (Math.abs(dx) < needX && Math.abs(dy) < 22) { const push = (22 - Math.abs(dy)) / 4 + 0.2, way = dy >= 0 ? 1 : -1; a.y += push * way; b.y -= push * way; }
+    }
+    out.forEach(p => { p.x = Math.max(40, Math.min(W - 40, p.x)); p.y = Math.max(14, Math.min(H - 14, p.y)); });
+  }
+  return out;
 }
 
-const INITIAL_WORDS: VectorWord[] = [
-  { word: 'king', x: 20, y: 80, category: 'monarch' },
-  { word: 'queen', x: 35, y: 75, category: 'monarch' },
-  { word: 'prince', x: 25, y: 60, category: 'monarch' },
-  { word: 'cat', x: 80, y: 20, category: 'animal' },
-  { word: 'kitten', x: 85, y: 30, category: 'animal' },
-  { word: 'dog', x: 70, y: 25, category: 'animal' },
-  { word: 'computer', x: 30, y: 20, category: 'technology' },
-  { word: 'software', x: 40, y: 30, category: 'technology' },
-  { word: 'algorithm', x: 25, y: 35, category: 'technology' }
-];
-
 export const EmbeddingLab: React.FC = () => {
-  const [words, setWords] = useState<VectorWord[]>(INITIAL_WORDS);
-  const [wordA, setWordA] = useState('king');
-  const [wordB, setWordB] = useState('queen');
-  const [customWord, setCustomWord] = useState('');
+  const [file, setFile] = useState<WordFile | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [extra, setExtra] = useState<{ word: string; vector: Float32Array }[]>([]);
+  const [chosen, setChosen] = useState('ring');
+  const [draft, setDraft] = useState('');
+  const [status, setStatus] = useState('');
 
-  const getWordObj = (name: string) => words.find(w => w.word.toLowerCase() === name.toLowerCase());
+  useEffect(() => {
+    let isCurrent = true;
+    fetch('/words.json').then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then(f => { if (isCurrent) setFile(f); }, () => { if (isCurrent) setFailed(true); });
+    return () => { isCurrent = false; };
+  }, []);
 
-  const objA = getWordObj(wordA) || words[0];
-  const objB = getWordObj(wordB) || words[1];
+  const words = useMemo<Word[]>(() => {
+    if (!file) return [];
+    const bytes = new Int8Array(Uint8Array.from(atob(file.vectors), c => c.charCodeAt(0)).buffer);
+    const all = [...file.words.map((word, i) => ({ word, vector: Float32Array.from(bytes.slice(i * file.dims, (i + 1) * file.dims), v => v / 127) })), ...extra];
+    const flat = all.map(w => { const c = w.vector.map((v, d) => v - file.mean[d]); return { word: w.word, x: dot(c, file.axes[0]), y: dot(c, file.axes[1]) }; });
+    const placed = spread(flat.map(p => ({ word: p.word, x: 50 + ((p.x + 0.62) / 1.04) * (W - 100), y: 20 + ((0.5 - p.y) / 1.05) * (H - 40) })));
+    return all.map((w, i) => ({ ...w, x: placed[i].x, y: placed[i].y }));
+  }, [file, extra]);
 
-  // Calculate Distance & closeness on this map
-  const dx = objA.x - objB.x;
-  const dy = objA.y - objB.y;
-  const distance = Math.sqrt(dx * dx + dy * dy);
-  const similarity = Math.max(0, (100 - distance) / 100);
+  if (!file) return <Waiting failed={failed} />;
+  const current = words.find(w => w.word === chosen) ?? words[0];
+  const nearest = words.filter(w => w !== current).map(w => ({ ...w, score: dot(w.vector, current.vector) })).sort((a, b) => b.score - a.score);
+  const choose = (word: string) => { setChosen(word); recordLabStep('embedding'); };
 
-  const handleAddCustomWord = (e: React.FormEvent) => {
+  const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customWord.trim()) return;
-    const newWord: VectorWord = {
-      word: customWord.trim().toLowerCase(),
-      x: Math.floor(Math.random() * 80) + 10,
-      y: Math.floor(Math.random() * 80) + 10,
-      category: 'custom'
-    };
-    setWords(prev => [...prev, newWord]);
-    setCustomWord('');
-    recordLabStep('embedding');
+    const word = draft.trim().toLowerCase();
+    if (!word) return;
+    setDraft('');
+    if (words.some(w => w.word === word)) { choose(word); return; }
+    setStatus('Loading the language model (23 MB, only the first time)…');
+    try {
+      embedder ??= loadEmbedder(p => setStatus(`Loading the language model, ${p}%`));
+      const { data } = await (await embedder)(word, { pooling: 'mean', normalize: true });
+      setExtra(prev => [...prev, { word, vector: Float32Array.from(data as ArrayLike<number> & Iterable<number>) }]);
+      choose(word);
+      setStatus('');
+    } catch (err) {
+      console.error('Embedding failed:', err);
+      embedder = null;
+      setStatus('The language model did not load. Check your connection and try again.');
+    }
   };
 
   return (
-    <div className="lab-card">
-      <div style={{ marginBottom: '1rem' }}>
-        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-          Click a word to choose it, then compare it with another. Words with similar meanings sit close together. The positions here were placed by hand on a flat map; real embeddings have hundreds of dimensions.
-        </p>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
-        {/* 2D Vector Map Canvas */}
-        <div style={{
-          position: 'relative',
-          height: '350px',
-          backgroundColor: 'var(--bg-darker)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-color)',
-          overflow: 'hidden'
-        }}>
-
-          {/* Grid lines */}
-          <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-            <line x1={`${objA.x}%`} y1={`${100 - objA.y}%`} x2={`${objB.x}%`} y2={`${100 - objB.y}%`} stroke="var(--color-accent)" strokeWidth="2" strokeDasharray="4 2" />
-          </svg>
-
-          {/* Scatter Points */}
-          {words.map((w, idx) => {
-            const isSelected = w.word === objA.word || w.word === objB.word;
-            let bgColor = '#2f6de0';
-            if (w.category === 'animal') bgColor = '#12805c';
-            if (w.category === 'technology') bgColor = '#0f7f8c';
-            if (w.category === 'custom') bgColor = '#c13a7d';
-
+    <>
+      <div className="lab-cols wide-left">
+        <div className="map-scroll"><svg className="word-map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Map of words">
+          {nearest.slice(0, 3).map(n => <line key={n.word} x1={current.x} y1={current.y} x2={n.x} y2={n.y} />)}
+          {words.map(w => {
+            const close = nearest.findIndex(n => n.word === w.word);
             return (
-              <button
-                type="button"
-                key={idx}
-                onClick={() => {
-                  setWordA(w.word);
-                  recordLabStep('embedding');
-                }}
-                style={{
-                  position: 'absolute',
-                  left: `${w.x}%`,
-                  bottom: `${w.y}%`,
-                  transform: 'translate(-50%, 50%)',
-                  padding: '0.3rem 0.6rem',
-                  borderRadius: '15px',
-                  backgroundColor: bgColor,
-                  color: '#fff',
-                  fontSize: '0.9rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: isSelected ? '0 0 12px #fff' : '0 2px 6px rgba(0,0,0,0.5)',
-                  border: isSelected ? '2px solid #fff' : 'none',
-                  zIndex: isSelected ? 5 : 2
-                }}
-              >
-                {w.word}
-              </button>
+              <g key={w.word} role="button" tabIndex={0} aria-pressed={w === current} className={w === current ? 'on' : close < 3 && close >= 0 ? 'near' : ''}
+                onClick={() => choose(w.word)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(w.word); } }}>
+                <rect x={w.x - w.word.length * 4.4 - 7} y={w.y - 12} width={w.word.length * 8.8 + 14} height="24" rx="4" />
+                <text x={w.x} y={w.y + 5} textAnchor="middle">{w.word}</text>
+              </g>
             );
           })}
-        </div>
-
-        {/* Cosine Similarity Calculator Panel */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: 'var(--bg-darker)', border: '1px solid var(--border-color)' }}>
-            <h4 style={{ color: '#fff', fontSize: '1rem', marginBottom: '0.75rem' }}>
-              Compare two words
-            </h4>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '1rem' }}>
-              <div>
-                <label style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Word A:</label>
-                <select
-                  value={wordA}
-                  aria-label="Word A"
-                  onChange={(e) => { setWordA(e.target.value); recordLabStep('embedding'); }}
-                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', backgroundColor: 'var(--bg-card)', color: '#fff', border: '1px solid var(--border-color)' }}
-                >
-                  {words.map(w => <option key={w.word} value={w.word}>{w.word}</option>)}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Word B:</label>
-                <select
-                  value={wordB}
-                  aria-label="Word B"
-                  onChange={(e) => { setWordB(e.target.value); recordLabStep('embedding'); }}
-                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', backgroundColor: 'var(--bg-card)', color: '#fff', border: '1px solid var(--border-color)' }}
-                >
-                  {words.map(w => <option key={w.word} value={w.word}>{w.word}</option>)}
-                </select>
-              </div>
-            </div>
-
-            {/* Results */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Closeness on this map:</span>
-                <strong style={{ color: 'var(--color-accent)' }}>{(similarity * 100).toFixed(1)}%</strong>
-              </div>
-
-              <div style={{ height: '8px', width: '100%', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${similarity * 100}%`, backgroundColor: 'var(--color-accent)', transition: 'width 0.3s ease' }} />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                <span>Distance: {distance.toFixed(2)} units</span>
-                
-              </div>
-            </div>
-          </div>
-
-          {/* Vector Math Example */}
-          <div style={{ padding: '0.8rem 1rem', borderRadius: '8px', backgroundColor: 'rgba(79, 140, 255, 0.1)', border: '1px solid rgba(79, 140, 255, 0.3)', fontSize: '0.9rem' }}>
-            <strong style={{ color: '#9dc0ff', display: 'block', marginBottom: '0.2rem' }}>A famous example</strong>
-            <code>vec("king") - vec("man") + vec("woman") ≈ vec("queen")</code>
-          </div>
-
-          <p className="lab-note" style={{ margin: 0 }}>Your own words land in a random spot, because this page has no trained model to place them.</p>
-          {/* Custom Word Form */}
-          <form onSubmit={handleAddCustomWord} style={{ display: 'flex', gap: '0.5rem' }}>
-            <input
-              type="text"
-              placeholder="Add your own word"
-              value={customWord}
-              onChange={(e) => setCustomWord(e.target.value)}
-              style={{ flexGrow: 1, padding: '0.5rem 0.75rem', borderRadius: '6px', backgroundColor: 'var(--bg-darker)', border: '1px solid var(--border-color)', color: '#fff', fontSize: '0.9rem' }}
-            />
-            <button type="submit" className="btn btn-primary" style={{ fontSize: '0.9rem' }}>Add</button>
+        </svg></div>
+        <div>
+          <h2>Closest to <q>{current.word}</q></h2>
+          <ol className="chances">
+            {nearest.slice(0, 6).map(n => <li key={n.word}><button type="button" onClick={() => choose(n.word)}><span className="word"><b>{n.word}</b></span><span className="bar"><i style={{ width: `${Math.max(2, n.score * 100)}%` }} /></span><span className="share">{n.score.toFixed(2)}</span></button></li>)}
+          </ol>
+          <form className="inline-form" onSubmit={e => void add(e)}>
+            <input type="text" aria-label="Your own word" placeholder="Your own word" maxLength={24} value={draft} onChange={e => setDraft(e.target.value)} />
+            <button type="submit" className="btn" disabled={!draft.trim()}>Add</button>
           </form>
+          {status && <Note>{status}</Note>}
         </div>
       </div>
-    </div>
+      <Note>Each word is really a list of {file.dims} numbers, made by the same small model the tutor uses. The bars compare all {file.dims}. The map can show only two directions, so some neighbours look further apart than they are, and labels are nudged so you can read them. 1.00 would be the same meaning.</Note>
+    </>
   );
 };

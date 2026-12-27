@@ -1,30 +1,30 @@
 import React from 'react';
-import { TokenizerLab } from './TokenizerLab';
-import { EmbeddingLab } from './EmbeddingLab';
-import { PositionalEncodingLab } from './PositionalEncodingLab';
-import { SelfAttentionLab } from './SelfAttentionLab';
-import { MultiHeadAttentionLab } from './MultiHeadAttentionLab';
-import { TransformerBlockLab } from './TransformerBlockLab';
-import { NextTokenPredictionLab } from './NextTokenPredictionLab';
-import { SamplingLab } from './SamplingLab';
-import { ContextWindowLab } from './ContextWindowLab';
-import { RagLab } from './RagLab';
-import { AgentLab } from './AgentLab';
-import { PromptEngineeringLab } from './PromptEngineeringLab';
-import { HallucinationLab } from './HallucinationLab';
-import { PromptInjectionLab } from './PromptInjectionLab';
+import { COURSE, partOf } from '../../data/course';
 import { LABS } from '../../data/labs';
 import { STEPS_TO_COMPLETE, useProgress } from '../../data/progress';
+import { LessonNav } from '../LessonNav';
 import { Link } from '../Link';
+import { AgentLab } from './AgentLab';
+import { AttentionLab } from './AttentionLab';
+import { ContextWindowLab } from './ContextWindowLab';
+import { EmbeddingLab } from './EmbeddingLab';
+import { HallucinationLab } from './HallucinationLab';
+import { InjectionLab } from './InjectionLab';
+import { MultiHeadLab } from './MultiHeadLab';
+import { NextTokenLab } from './NextTokenLab';
+import { PositionalEncodingLab } from './PositionalEncodingLab';
+import { PromptLab } from './PromptLab';
+import { RagLab } from './RagLab';
+import { SamplingLab } from './SamplingLab';
+import { ShrinkLab } from './ShrinkLab';
+import { TokenizerLab } from './TokenizerLab';
+import { TransformerLab } from './TransformerLab';
 
 const COMPONENTS: Record<string, React.FC> = {
-  tokenizer: TokenizerLab, embedding: EmbeddingLab, positional: PositionalEncodingLab, attention: SelfAttentionLab,
-  multihead: MultiHeadAttentionLab, transformer: TransformerBlockLab, nexttoken: NextTokenPredictionLab, sampling: SamplingLab,
-  context: ContextWindowLab, rag: RagLab, agent: AgentLab, prompting: PromptEngineeringLab, hallucination: HallucinationLab,
-  security: PromptInjectionLab
+  tokenizer: TokenizerLab, embedding: EmbeddingLab, positional: PositionalEncodingLab, attention: AttentionLab, multihead: MultiHeadLab,
+  transformer: TransformerLab, nexttoken: NextTokenLab, sampling: SamplingLab, context: ContextWindowLab, shrink: ShrinkLab,
+  rag: RagLab, agent: AgentLab, prompting: PromptLab, hallucination: HallucinationLab, security: InjectionLab
 };
-
-const CATEGORIES = [...new Set(LABS.map(l => l.category))];
 
 export const LabIndex: React.FC<{ labId?: string }> = ({ labId }) => {
   const progress = useProgress();
@@ -34,56 +34,42 @@ export const LabIndex: React.FC<{ labId?: string }> = ({ labId }) => {
     return (
       <div className="page">
         <header className="page-head">
-          <div>
-            <h1>Interactive labs</h1>
-            <p>Small experiments, one idea each. They are simplified so you can see the idea clearly.</p>
-          </div>
-          <p className="page-count">{progress.completedLabs.length} of {LABS.length} completed</p>
+          <h1>Labs</h1>
+          <p>One idea each, and nothing to install. In {LABS.filter(l => l.live).length} of the {LABS.length} labs the numbers are real: they come from small models running in your browser.</p>
         </header>
-        {CATEGORIES.map((category, i) => (
-          <section key={category} className="lab-group" style={{ '--line': `var(--line-${i + 1})` } as React.CSSProperties}>
-            <h2>{category}</h2>
-            <ul>
-              {LABS.filter(l => l.category === category).map(lab => (
-                <li key={lab.id}>
-                  <Link to={{ page: 'labs', lab: lab.id }}>
-                    <i className={`stop lab ${isDone(lab.id) ? 'done' : ''}`} />
-                    <strong>{lab.title}</strong>
-                    <span>{lab.desc}</span>
-                    {isDone(lab.id) && <small>Done</small>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <div className="course">
+          {COURSE.map(part => (
+            <section key={part.id}>
+              <div className="course-part"><h3>{part.title}</h3><p>{part.promise}</p></div>
+              <ul>
+                {part.lessons.filter(l => l.kind === 'lab').map(l => (
+                  <li key={l.id}><Link to={l.to} className={isDone(l.id) ? 'done' : ''}>
+                    <span className="course-kind">{LABS.find(x => x.id === l.id)!.live ? 'Real' : 'Example'}</span>
+                    <span><strong>{l.title}</strong>{l.isNew && <em>New</em>}<span className="course-desc">{l.desc}</span></span>
+                    {isDone(l.id) && <small>Done</small>}
+                  </Link></li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       </div>
     );
   }
 
-  const at = LABS.findIndex(l => l.id === labId);
-  const lab = LABS[at];
-  const previous = LABS[at - 1];
-  const next = LABS[at + 1];
+  const lab = LABS.find(l => l.id === labId)!;
+  const part = partOf('lab', labId);
   const Lab = COMPONENTS[lab.id];
-
   return (
-    <div className="page lab-page" style={{ '--line': `var(--line-${CATEGORIES.indexOf(lab.category) + 1})` } as React.CSSProperties}>
-      <Link className="back-link" to={{ page: 'labs' }}>All labs</Link>
-      <header className="page-head">
-        <div>
-          <h1>{lab.title}</h1>
-          <p>{lab.desc}</p>
-        </div>
-        <p className="page-count" role="status">
-          {isDone(lab.id) ? 'Lab completed' : `Try it ${STEPS_TO_COMPLETE} times to complete this lab`}
-        </p>
+    <div className="page lab-page">
+      <header className="chapter-head">
+        <p><Link to={{ page: 'course' }}>Part {COURSE.indexOf(part) + 1}: {part.title}</Link></p>
+        <h1>{lab.title}</h1>
+        <p className="chapter-lead">{lab.desc}</p>
+        <p className="lab-status" role="status">{isDone(lab.id) ? 'Lab completed' : `Try it ${STEPS_TO_COMPLETE} times to complete this lab`}</p>
       </header>
-      <Lab key={lab.id} />
-      <nav className="lab-nav" aria-label="Labs">
-        {previous ? <Link to={{ page: 'labs', lab: previous.id }}><small>Previous</small>{previous.title}</Link> : <span />}
-        {next ? <Link to={{ page: 'labs', lab: next.id }}><small>Next</small>{next.title}</Link> : <Link to={{ page: 'topic', topic: 'evaluation' }}><small>Next</small>Evaluation chapter</Link>}
-      </nav>
+      <div className="lab"><Lab key={lab.id} /></div>
+      <LessonNav kind="lab" id={lab.id} />
     </div>
   );
 };

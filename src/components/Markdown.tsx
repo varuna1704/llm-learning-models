@@ -2,8 +2,8 @@ import React from 'react';
 
 interface MarkdownProps {
   text: string;
-  /** Lets the caller decorate plain text, for example with glossary links. */
-  renderText?: (text: string) => React.ReactNode;
+  /** Called once per rendering. Lets the caller decorate plain text, for example with glossary links. */
+  makeRenderText?: () => (text: string) => React.ReactNode;
 }
 
 const INLINE = /(\*\*[^*]+\*\*|`[^`]+`)/g;
@@ -19,7 +19,8 @@ function inline(text: string, renderText: (t: string) => React.ReactNode) {
 const cells = (row: string) => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
 
 /** Renders the small part of Markdown the lessons use: headings, lists, tables, code and bold. */
-export const Markdown: React.FC<MarkdownProps> = ({ text, renderText = t => t }) => {
+export const Markdown: React.FC<MarkdownProps> = ({ text, makeRenderText }) => {
+  const renderText = makeRenderText?.() ?? ((t: string): React.ReactNode => t);
   const lines = text.split('\n');
   const out: React.ReactNode[] = [];
   let i = 0;
@@ -42,8 +43,7 @@ export const Markdown: React.FC<MarkdownProps> = ({ text, renderText = t => t })
 
     const heading = trimmed.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
-      // The lessons number their sections across several nodes, so the numbers mean nothing here.
-      const label = heading[2].replace(/^\d+\.\s*/, '');
+      const label = heading[2];
       const Tag = heading[1].length > 3 ? 'h4' : 'h3';
       out.push(<Tag key={key}>{inline(label, t => t)}</Tag>);
       i++;

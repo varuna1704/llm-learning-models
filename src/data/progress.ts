@@ -5,20 +5,20 @@ export interface AchievementBadge {
   id: string;
   title: string;
   description: string;
-  icon: string;
   labs: string[]; // every lab that has to be completed
 }
 
 export const BADGES: AchievementBadge[] = [
-  { id: 'tokenizer_expert', title: 'Tokenizer', icon: '🪙', labs: ['tokenizer'], description: 'Complete the Tokenizer lab.' },
-  { id: 'embedding_explorer', title: 'Embedding Explorer', icon: '📐', labs: ['embedding', 'positional'], description: 'Complete the Embeddings and Positional encoding labs.' },
-  { id: 'attention_master', title: 'Attention', icon: '👁️', labs: ['attention', 'multihead'], description: 'Complete the Self-attention and Multi-head attention labs.' },
-  { id: 'transformer_architect', title: 'Transformer Architect', icon: '🧱', labs: ['transformer'], description: 'Complete the Transformer block lab.' },
-  { id: 'decoder', title: 'Decoder', icon: '🎲', labs: ['nexttoken', 'sampling', 'context'], description: 'Complete the Next-token, Sampling and Context window labs.' },
-  { id: 'prompt_engineer', title: 'Prompt Engineer', icon: '✍️', labs: ['prompting'], description: 'Complete the Prompt engineering lab.' },
-  { id: 'system_builder', title: 'System Builder', icon: '🤖', labs: ['rag', 'agent'], description: 'Complete the RAG pipeline and Agent loop labs.' },
-  { id: 'security_explorer', title: 'Safety', icon: '🛡️', labs: ['hallucination', 'security'], description: 'Complete the Hallucination and Prompt injection labs.' },
-  { id: 'llm_expert', title: 'All Labs', icon: '🎓', labs: LAB_IDS, description: `Complete all ${LAB_IDS.length} labs.` }
+  { id: 'tokenizer_expert', title: 'Tokenizer', labs: ['tokenizer'], description: 'Complete the Tokenizer lab.' },
+  { id: 'embedding_explorer', title: 'Embedding Explorer', labs: ['embedding', 'positional'], description: 'Complete the Embeddings and Positional encoding labs.' },
+  { id: 'attention_master', title: 'Attention', labs: ['attention', 'multihead'], description: 'Complete the Self-attention and Multi-head attention labs.' },
+  { id: 'transformer_architect', title: 'Transformer Architect', labs: ['transformer'], description: 'Complete the Transformer block lab.' },
+  { id: 'decoder', title: 'Decoder', labs: ['nexttoken', 'sampling', 'context'], description: 'Complete the Next-token, Sampling and Context window labs.' },
+  { id: 'model_keeper', title: 'Model Keeper', labs: ['shrink'], description: 'Complete the Shrink the model lab.' },
+  { id: 'prompt_engineer', title: 'Prompt Engineer', labs: ['prompting'], description: 'Complete the Prompt engineering lab.' },
+  { id: 'system_builder', title: 'System Builder', labs: ['rag', 'agent'], description: 'Complete the RAG pipeline and Agent loop labs.' },
+  { id: 'security_explorer', title: 'Safety', labs: ['hallucination', 'security'], description: 'Complete the Hallucination and Prompt injection labs.' },
+  { id: 'llm_expert', title: 'All Labs', labs: LAB_IDS, description: `Complete all ${LAB_IDS.length} labs.` }
 ];
 
 export interface UserProgressState {

@@ -1,62 +1,59 @@
 # ModelMap
 
-Learn how large language models work, with 13 clickable diagrams, 14 small interactive labs, a quiz for each chapter and a tutor that searches the lessons.
+**[llm-learning-models.vercel.app](https://llm-learning-models.vercel.app)** · See how a language model thinks, then learn how to build with one.
 
-**Live site:** https://llm-learning-models.vercel.app
+![A small language model writes a story. The word "They" is chosen, and the words it looked at are marked in yellow.](screenshots/home.png)
 
-![The learning map on the homepage](screenshots/home.png)
+A real language model runs on the first page. Touch any word it wrote to see which earlier words it looked at and what it nearly said instead. Click another word and the story continues from there.
 
-## What it does
+## What is inside
 
-- **Learning map.** One route through every lab and chapter. Finished stops are filled in.
-- **Diagrams.** Click a step to read it in simple or detailed form. There is also a list view.
-- **Labs.** Tokenizer, embeddings, attention, sampling, RAG, agents, prompt injection and more. They are simplified teaching examples, not real models, and each lab says what is simplified.
-- **Tutor.** Finds the lesson that best matches your question. A small language model (`all-MiniLM-L6-v2`) runs in the browser, so questions are not sent to an AI service. If the model can't load, the tutor uses word search. If the lessons don't cover a question, it says so.
-- **AI models.** Current models with price, context size and a link to the source, plus older models marked as retired.
-- **Progress.** Labs, quizzes, badges and days in a row, saved in your browser only.
+- **21 short chapters** in five parts: how a model reads, how it writes, how it is made, building with models, and trusting the result. Each has a diagram, code and a quiz.
+- **15 labs.** In 11 of them the numbers are real, not examples. Look inside attention heads, watch the guess change layer by layer, or round the model to 2 bits until its stories fall apart.
+- **A tutor** that searches the lessons by meaning. It runs in the browser, and questions are not sent to an AI service.
+- **A list of current AI models** with prices, context sizes and a source for each.
+
+The course was updated in December 2026 with chapters on training, reasoning models, context engineering, MCP, fine-tuning, multimodal models and running a model yourself.
 
 | | |
-|---|---|
-| ![A diagram step](screenshots/diagram.png) | ![A quiz](screenshots/quiz.png) |
-| ![The sampling lab](screenshots/lab.png) | ![The tutor](screenshots/tutor.png) |
+| --- | --- |
+| ![A chapter with its diagram](screenshots/diagram.png) | ![The Transformer block lab](screenshots/lab.png) |
+
+## How the model runs in the browser
+
+`src/tiny/model.ts` is a complete transformer in one file: tokenizer, rotary positions, grouped-query attention, KV cache and sampling, without a library. It loads [stories260K](https://huggingface.co/karpathy/tinyllamas) by Andrej Karpathy, a model with 260,032 parameters that was trained on short children's stories. Stored in 8 bits, it is 280 KB. A test compares its output with the original C program.
+
+The tutor uses `all-MiniLM-L6-v2` (23 MB, loaded only when someone opens it) through Transformers.js.
 
 ## Run it
 
-You need [Node.js](https://nodejs.org/) 22 or newer.
+You need Node.js 22 or newer.
 
 ```bash
-git clone https://github.com/varuna1704/llm-learning-models.git
-cd llm-learning-models
 npm install
 npm run dev
 ```
 
-Then open http://localhost:5173.
-
 | Command | What it does |
-|---|---|
-| `npm run build` | Builds the site into `dist/`, with one HTML file per page for search engines |
-| `npm run preview` | Shows the built site |
+| --- | --- |
+| `npm run build` | Builds the site and one HTML page per address |
 | `npm test` | Unit tests |
-| `npm run test:e2e` | Browser tests. Run `npx playwright install chromium` once first |
-| `npm run lint` | Code checks |
-| `npm run build-embeddings` | Rebuilds the tutor's search data. **Run this after you change any lesson, glossary term or tutor question** |
+| `npm run test:e2e` | Browser tests against the real build |
+| `npm run build-embeddings` | Rebuilds the tutor's index. Run it after changing a lesson |
+| `npm run screenshots` | Updates the pictures in this file and the share picture |
 
 ## Where things are
 
-| Path | What is in it |
-|---|---|
-| `src/data/chapters/` | The lessons |
-| `src/data/quizzes.ts` | Quiz questions |
-| `src/data/models.ts` | The AI model list. Check each `sourceUrl`, then update `MODELS_LAST_UPDATED` |
-| `src/data/tutorQuestions.ts` | Everyday questions that help the tutor understand people |
-| `src/components/labs/` | The 14 labs |
-| `src/site.ts` | The public web address. Also change it in `public/robots.txt` and here if the site moves |
+| Folder | Content |
+| --- | --- |
+| `src/tiny` | The small language model and the views that show its insides |
+| `src/data/chapters` | The lessons |
+| `src/data/course.ts` | The order of the course |
+| `src/data/models.ts` | The model list |
+| `src/components/labs` | The labs |
 
-## Built with
-
-React 19, TypeScript, Vite, Transformers.js, Vitest and Playwright. Hosted on Vercel.
+Built with React, TypeScript and Vite. Made by [Varuna Nikam](https://varuna-nikam.vercel.app/).
 
 ## Licence
 
-[MIT](LICENSE). Made by [Varuna Nikam](https://varuna-nikam.vercel.app/).
+MIT. The stories260K model and `all-MiniLM-L6-v2` belong to their authors and are shared under the MIT and Apache 2.0 licences.

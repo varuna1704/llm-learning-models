@@ -35,9 +35,11 @@ const WELCOME: ChatMessage = {
 
 // Glossary terms have no page of their own, so they point to the chapter that teaches them.
 const GLOSSARY_CHAPTER: Record<string, string> = {
-  token: 'token-embeddings-attention', context_window: 'failure-modes', embedding: 'token-embeddings-attention', vector_database: 'vector-search',
-  attention: 'token-embeddings-attention', system_prompt: 'security', function_calling: 'tool-registry', temperature: 'inference-sampling',
-  hallucination: 'failure-modes', fine_tuning: 'rag'
+  token: 'token-embeddings-attention', context_window: 'context-engineering', embedding: 'token-embeddings-attention', vector_database: 'vector-search',
+  attention: 'token-embeddings-attention', system_prompt: 'context-engineering', function_calling: 'tool-registry', temperature: 'inference-sampling',
+  hallucination: 'failure-modes', fine_tuning: 'fine-tuning',
+  kv_cache: 'modern-models', mixture_of_experts: 'modern-models', quantization: 'running-models', lora: 'fine-tuning', distillation: 'how-models-learn',
+  mcp_term: 'mcp', thinking_tokens: 'reasoning-models'
 };
 
 const linkFor = (doc: LessonDoc): TutorLink => ({
@@ -67,7 +69,7 @@ function toReply(matches: Match[], sure: number, maybe: number): Pick<ChatMessag
     return { text: 'I am not sure which lesson answers that. These are the closest:', links: uniqueLinks(matches.slice(0, 4)) };
   }
   return {
-    text: 'That is not covered in these lessons. I can help with tokens, embeddings, attention, sampling, RAG, agents, prompts, testing, security and the models list.'
+    text: 'That is not covered in these lessons. I can help with how models read, write and learn, and with prompts, RAG, tools, MCP, agents, testing, security and the models list.'
   };
 }
 
@@ -190,13 +192,7 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
     if (isOpen && window.matchMedia('(min-width: 1025px)').matches) inputRef.current?.focus();
   }, [isOpen]);
 
-  if (!isOpen) {
-    return (
-      <button type="button" className="tutor-launch" onClick={() => onToggle(true)}>
-        Ask the tutor
-      </button>
-    );
-  }
+  if (!isOpen) return null;
 
   return (
     <section

@@ -4,6 +4,7 @@ import { LAB_IDS } from './data/labs';
 
 export type Route =
   | { page: 'home' }
+  | { page: 'course' }
   | { page: 'labs'; lab?: string }
   | { page: 'models' }
   | { page: 'topic'; topic: string; diagram?: string; node?: string }
@@ -19,6 +20,7 @@ export function parseRoute(pathname: string, search = ''): Route {
   const [first, second, third, fourth] = parts;
 
   if (!first || (first === 'home' && !second)) return { page: 'home' };
+  if (first === 'course' && !second) return { page: 'course' };
   if (first === 'models' && !second) return { page: 'models' };
   if (first === 'labs' && !third) {
     if (!second) return { page: 'labs' };
@@ -36,6 +38,7 @@ export function parseRoute(pathname: string, search = ''): Route {
 export function toPath(route: Route): string {
   switch (route.page) {
     case 'home': return '/';
+    case 'course': return '/course';
     case 'models': return '/models';
     case 'labs': return route.lab ? `/labs/${route.lab}` : '/labs';
     case 'topic': {
@@ -49,13 +52,16 @@ export function toPath(route: Route): string {
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach(fn => fn());
-if (typeof window !== 'undefined') window.addEventListener('popstate', notify);
+/** After Back or Forward the browser restores the scroll position itself, so the page must not jump to the top. */
+export const lastMove = { wasBack: false };
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => { lastMove.wasBack = true; notify(); });
 
 /** Moves to a page and adds it to the browser history, so Back returns to the page before. */
 export function navigate(route: Route) {
   const path = toPath(route);
   if (path !== window.location.pathname + window.location.search) {
     window.history.pushState(null, '', path);
+    lastMove.wasBack = false;
     notify();
   }
 }

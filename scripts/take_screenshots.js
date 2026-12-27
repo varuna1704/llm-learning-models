@@ -3,43 +3,25 @@ import { chromium } from '@playwright/test';
 
 const BASE = process.env.BASE_URL || 'http://localhost:4173';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const page = await browser.newPage({ viewport: { width: 1360, height: 850 } });
+await page.emulateMedia({ reducedMotion: 'reduce' }); // the story is written at once
 const shot = name => page.screenshot({ path: `screenshots/${name}.png` });
+const open = async (path, ready) => { await page.goto(BASE + path); await page.waitForSelector(ready); await page.waitForTimeout(500); };
 
-await page.goto(BASE);
-await page.waitForSelector('.map-svg');
-await page.waitForTimeout(500);
+await open('/', '.stage .chances');
 await shot('home');
-
-await page.goto(`${BASE}/topic/token-embeddings-attention`);
-await page.locator('.node-group').nth(1).click();
-await page.waitForTimeout(400);
+await open('/topic/mcp', '.flow');
 await shot('diagram');
-
-await page.getByRole('button', { name: 'Take the quiz' }).first().click();
-await page.locator('.quiz-option-btn').first().click();
-await shot('quiz');
-
-await page.goto(`${BASE}/labs/sampling`);
-await page.getByRole('button', { name: 'Pick the next word' }).click();
-await shot('lab');
-
-await page.goto(BASE);
-await page.getByRole('button', { name: 'Ask the tutor' }).click();
-await page.getByLabel('Your question').fill('What is a token?');
-await page.keyboard.press('Enter');
-await page.waitForSelector('.chat-bubble.assistant h3');
-await shot('tutor');
-
-await page.goto(`${BASE}/models`);
+await open('/labs/transformer', '.trace-layers');
+await page.evaluate(() => window.scrollTo(0, 250));
 await page.waitForTimeout(300);
-await shot('models');
+await shot('lab');
 
 // The picture shown when someone shares a link.
 await page.setViewportSize({ width: 1200, height: 630 });
-await page.goto(BASE);
-await page.addStyleTag({ content: '.sidebar,.tutor-dock,.hero-actions,.map-head{display:none!important}.page{padding-top:2rem!important;zoom:0.84}.home>section{margin-bottom:2.75rem!important}' });
-await page.waitForTimeout(400);
+await open('/', '.stage .chances');
+await page.addStyleTag({ content: '.topbar nav, .topbar .btn, .stage-tools, .hint { display: none !important } .topbar > div, .page { padding-left: 3.5rem; padding-right: 3.5rem } .stage { grid-template-columns: 1fr 20rem }' });
+await page.waitForTimeout(300);
 await page.screenshot({ path: 'public/og.png' });
 
 await browser.close();
