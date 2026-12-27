@@ -1,102 +1,105 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('ModelMap E2E Tests', () => {
-  test.beforeEach(async ({ page }) => {
-    // Go to root and clear localStorage to prevent cross-test state pollution
-    await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
-    await page.goto('/');
-    // Wait for the main container to load
-    await page.waitForSelector('.app-container');
-  });
+test('home leads to the labs, and Back returns', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: /Learn how large language models/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Start with the first lab' }).click();
+  await expect(page).toHaveURL('/labs/tokenizer');
+  await expect(page).toHaveTitle('Tokenizer lab | ModelMap');
+  await page.getByRole('navigation', { name: 'Labs' }).getByRole('link', { name: /Embeddings/ }).click();
+  await expect(page).toHaveURL('/labs/embedding');
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tokenizer' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+});
 
-  test('navigating homepage and entering interactive labs', async ({ page }) => {
-    // Verify hero section is visible on homepage boot
-    const heroTitle = page.locator('h1', { hasText: 'Learn How Large Language Models Actually Work' });
-    await expect(heroTitle).toBeVisible();
+test('using a lab completes it and the progress is saved', async ({ page }) => {
+  await page.goto('/labs/transformer');
+  for (const name of ['Feed-Forward', 'LayerNorm #1', 'LayerNorm #2']) await page.getByRole('button', { name }).click();
+  await expect(page.getByText('Lab completed')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Lab completed')).toBeVisible();
+  await page.getByRole('button', { name: /Your progress/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('1 / 14');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
 
-    // Click "Enter Interactive Labs" button
-    const labsBtn = page.getByRole('button', { name: '🧪 Enter Interactive Labs' });
-    await expect(labsBtn).toBeVisible();
-    await labsBtn.click();
+test('every step of a diagram can be clicked and Back closes it', async ({ page }) => {
+  await page.goto('/topic/llm-models');
+  await page.locator('[data-node-id="models_reasoning"]').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Reasoning Models' })).toBeVisible();
+  await expect(page).toHaveURL('/topic/llm-models/node/models_reasoning');
+  // The panel must not cover another step.
+  await page.locator('[data-node-id="models_open"]').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Open-Weights / Local' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 2, name: 'Reasoning Models' })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.explanation-panel')).toHaveCount(0);
+});
 
-    // Verify Lab Index header is displayed
-    const labHeader = page.locator('h2', { hasText: 'Interactive LLM Engineering Laboratories' });
-    await expect(labHeader).toBeVisible();
+test('a quiz can be finished and marks the chapter', async ({ page }) => {
+  await page.goto('/topic/llm-models');
+  await page.getByRole('button', { name: 'Take the quiz' }).click();
+  for (const [i, answer] of [0, 1, 1].entries()) {
+    await page.locator(`[data-option-index="${answer}"]`).click();
+    await page.getByRole('button', { name: i === 2 ? 'Finish quiz' : 'Next question' }).click();
+  }
+  await expect(page.getByText('This chapter is now marked as done')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Kinds of AI Model Done/ })).toBeVisible();
+});
 
-    // Verify Tokenizer Lab component is visible by default
-    const tokenizerTitle = page.locator('h3', { hasText: 'Interactive Tokenizer Simulator' });
-    await expect(tokenizerTitle).toBeVisible();
-  });
+test('the main menu works with the keyboard', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.sidebar')).toBeVisible(); // the app has replaced the static page
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: /^Labs/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/labs');
+});
 
-  test('interacting with Tokenizer Lab and Self-Attention Lab', async ({ page }) => {
-    // Navigate to Labs via sidebar
-    const labsNavItem = page.locator('.nav-item', { hasText: '🧪 Interactive Labs' });
-    await labsNavItem.click();
+test('each page has one canonical link and its own title', async ({ page }) => {
+  await page.goto('/topic/rag');
+  await expect(page).toHaveTitle(/Retrieval-Augmented Generation/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/topic\/rag$/);
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+});
 
-    // Switch tokenization algorithm to WordPiece
-    const wordpieceBtn = page.getByRole('button', { name: 'WORDPIECE' });
-    await expect(wordpieceBtn).toBeVisible();
-    await wordpieceBtn.click();
+test('the tutor answers, and admits what it does not know', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Ask the tutor' }).click();
+  await page.getByLabel('Your question').fill('What is a token?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.chat-bubble.assistant').last()).toContainText('basic unit of text');
+  await page.getByLabel('Your question').fill('what is the capital of india');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.chat-bubble.assistant').last()).toContainText('not covered');
+});
 
-    // Switch to Self-Attention Simulator Lab
-    const attentionLabTab = page.getByRole('button', { name: /Self-Attention Simulator/ });
-    await expect(attentionLabTab).toBeVisible();
-    await attentionLabTab.click();
+test('models can be compared', async ({ page }) => {
+  await page.goto('/models');
+  await page.getByLabel('Compare GPT-6 Luna').check();
+  await page.getByLabel('Compare Claude Haiku 5.5').check();
+  await page.getByRole('button', { name: 'Compare 2 models' }).click();
+  await expect(page.getByRole('dialog').getByRole('table')).toContainText('Claude Haiku 5.5');
+});
 
-    // Verify Self-Attention Lab title
-    const attentionTitle = page.locator('h3', { hasText: 'Interactive Self-Attention Simulator' });
-    await expect(attentionTitle).toBeVisible();
-  });
-
-  test('opening achievements modal', async ({ page }) => {
-    // Click achievements menu item in sidebar
-    const streakBtn = page.locator('.nav-item', { hasText: '🏆 Achievements' });
-    await expect(streakBtn).toBeVisible();
-    await streakBtn.click();
-
-    // Verify Achievements modal header
-    const modalTitle = page.locator('.compare-modal-title', { hasText: 'Learning Progress & Achievements' });
-    await expect(modalTitle).toBeVisible();
-  });
-
-  test('clicking topic and node in flowchart explorer', async ({ page }) => {
-    // 1. Open a topic from the sidebar
-    const topicItem = page.locator('.nav-item', { hasText: '📊 AI Model Library' });
-    await expect(topicItem).toBeVisible();
-    await topicItem.click();
-
-    // Close the initial overview ExplanationPanel drawer
-    const closeBtn = page.locator('.panel-close-btn');
-    await expect(closeBtn).toBeVisible();
-    await closeBtn.click();
-
-    // 2. Click the node group in the diagram canvas
-    await page.waitForSelector('[data-node-id="models_reasoning"]');
-    const nodeGroup = page.locator('[data-node-id="models_reasoning"]');
-    await expect(nodeGroup).toBeVisible();
-    await nodeGroup.click({ force: true });
-
-    // Verify ExplanationPanel is open and showing the node title
-    const panelTitle = page.locator('.panel-title', { hasText: 'Reasoning Models' });
-    await expect(panelTitle).toBeVisible();
-  });
-
-  test('submitting a query to ChatTutor', async ({ page }) => {
-    const chatHeader = page.locator('.chat-header');
-    await expect(chatHeader).toBeVisible();
-    await chatHeader.click();
-
-    const chatInput = page.locator('.chat-input');
-    await expect(chatInput).toBeVisible();
-
-    await chatInput.fill('What is a token?');
-    await chatInput.press('Enter');
-
-    const userMessage = page.locator('.chat-bubble.user', { hasText: 'What is a token?' });
-    await expect(userMessage).toBeVisible();
-
-    const assistantMessage = page.locator('.chat-bubble.assistant').nth(1);
-    await expect(assistantMessage).toBeVisible({ timeout: 15000 });
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+  test('nothing is cut off and the menu works', async ({ page }) => {
+    for (const path of ['/', '/labs', '/labs/sampling', '/models', '/topic/rag/node/rag_query']) {
+      await page.goto(path);
+      await expect(page.locator('main h1')).toBeVisible();
+      expect(await page.evaluate(() => document.querySelector('main')!.scrollWidth <= window.innerWidth), path).toBe(true);
+    }
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('link', { name: 'AI models' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'AI models' })).toBeVisible();
   });
 });
