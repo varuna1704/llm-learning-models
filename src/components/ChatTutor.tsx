@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from './Link';
 import type { Route } from '../router';
 import { Markdown } from './Markdown';
+import { loadEmbedder, type Embedder } from '../lib/embedder';
 import {
   answerFromModels, cleanQuery, decodeIndex, keywordSearch, semanticSearch,
   KEYWORD_MAYBE, KEYWORD_THRESHOLD, SEMANTIC_MAYBE, SEMANTIC_THRESHOLD,
@@ -23,8 +24,6 @@ interface ChatTutorProps {
   /** A question asked from another part of the page. A new id sends it, even with the same text. */
   question?: { id: number; text: string } | null;
 }
-
-type Embedder = (text: string, options: { pooling: 'mean'; normalize: boolean }) => Promise<{ data: ArrayLike<number> }>;
 
 const SUGGESTIONS = ['How does an LLM work?', 'What is a token?', 'Why do models make things up?', 'Which model is cheapest?'];
 
@@ -81,10 +80,12 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
 
   const nextId = useRef(1);
   const indexRef = useRef<Promise<SearchIndex> | null>(null);
-  const embedderRef = useRef<Embedder | null>(null);
+  const embedderRef = useRef<Promise<Embedder> | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const lastQuestion = useRef(0);
+  const statusRef = useRef(status);
+  useEffect(() => { statusRef.current = status; }, [status]);
 
   const getIndex = useCallback(() => {
     indexRef.current ??= fetch('/search_index.json')
@@ -107,34 +108,17 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
   useEffect(() => {
     if (!isOpen || status !== 'idle') return;
     setStatus('loading');
+    setProgress(0);
     getIndex().catch(() => {});
-    (async () => {
-      try {
-        const [{ env, pipeline }, { default: wasm }, { default: mjs }] = await Promise.all([
-          import('@huggingface/transformers'),
-          // The engine that runs the model is served from this site, so the tutor needs no outside server.
-          import('onnxruntime-web/ort-wasm-simd-threaded.wasm?url'),
-          import('onnxruntime-web/ort-wasm-simd-threaded.mjs?url')
-        ]);
-        env.backends.onnx.wasm!.wasmPaths = { wasm, mjs };
-        env.backends.onnx.wasm!.numThreads = 1;
-        env.allowLocalModels = true;
-        env.allowRemoteModels = false;
-        env.localModelPath = '/models/';
-        const embedder = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
-          dtype: 'q8',
-          device: 'wasm',
-          progress_callback: (info: { status: string; file?: string; progress?: number }) => {
-            if (info.status === 'progress' && info.file?.endsWith('.onnx')) setProgress(Math.round(info.progress || 0));
-          }
-        });
-        embedderRef.current = embedder as unknown as Embedder;
-        setStatus('ready');
-      } catch (err) {
+    embedderRef.current = loadEmbedder(setProgress);
+    embedderRef.current.then(
+      () => setStatus('ready'),
+      err => {
         console.error('The tutor could not load its language model and uses word search:', err);
+        embedderRef.current = null;
         setStatus('basic');
       }
-    })();
+    );
   }, [isOpen, status, getIndex]);
 
   const ask = useCallback(async (raw: string) => {
@@ -151,12 +135,16 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
         reply = { text: fromModels, links: [{ label: 'Open the models list', to: { page: 'models' } }] };
       } else {
         const index = await getIndex();
-        if (embedderRef.current) {
-          const { data } = await embedderRef.current(cleanQuery(text), { pooling: 'mean', normalize: true });
+        // A clear match by words can be shown at once. Anything else waits for the language model.
+        const byWords = keywordSearch(index.docs, text);
+        const isReady = statusRef.current === 'ready';
+        const embedder = isReady || !byWords[0] || byWords[0].score < 1 ? await embedderRef.current?.catch(() => null) : null;
+        if (embedder) {
+          const { data } = await embedder(cleanQuery(text), { pooling: 'mean', normalize: true });
           reply = toReply(semanticSearch(index, data), SEMANTIC_THRESHOLD, SEMANTIC_MAYBE);
         } else {
-          reply = toReply(keywordSearch(index.docs, text), KEYWORD_THRESHOLD, KEYWORD_MAYBE);
-          if (!reply.links) reply.text += ' I am still using simple word search, so try naming the topic.';
+          reply = toReply(byWords, KEYWORD_THRESHOLD, KEYWORD_MAYBE);
+          if (!reply.links) reply.text += ' I could only search by words this time, so try naming the topic.';
         }
       }
     } catch (err) {
@@ -203,7 +191,7 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
         <div>
           <h2>Tutor</h2>
           <p role="status">
-            {status === 'loading' && `Getting ready${progress ? ` (${progress}%)` : ''}. You can already ask.`}
+            {status === 'loading' && `Getting ready${progress ? `, ${progress}%` : ''}. You can already ask.`}
             {status === 'ready' && 'Ready. Searches by meaning.'}
             {status === 'basic' && 'Using simple word search.'}
           </p>
@@ -222,7 +210,7 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
             )}
           </div>
         ))}
-        {thinking && <p className="chat-thinking">Searching the lessons…</p>}
+        {thinking && <p className="chat-thinking">{status === 'loading' ? 'I will answer as soon as I am ready…' : 'Searching the lessons…'}</p>}
         {messages.length === 1 && (
           <div className="chat-suggestions">
             {SUGGESTIONS.map(s => <button type="button" key={s} onClick={() => void ask(s)}>{s}</button>)}
