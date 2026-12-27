@@ -24,10 +24,10 @@ describe('ChatTutor', () => {
     expect(screen.getByRole('link', { name: 'Chapter about token' })).toHaveAttribute('href', '/topic/token-embeddings-attention');
   });
 
-  it('says so when the lessons do not cover the question', async () => {
+  it('does not guess when word search finds nothing', async () => {
     render(<ChatTutor isOpen onToggle={vi.fn()} />);
     ask('how to make pasta');
-    expect(await screen.findByText(/not covered in these lessons/)).toBeInTheDocument();
+    expect(await screen.findByText(/found nothing by searching for those words/)).toBeInTheDocument();
   });
 
   it('sends a question that comes from another part of the page once', async () => {

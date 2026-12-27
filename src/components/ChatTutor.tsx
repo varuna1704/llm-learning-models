@@ -71,6 +71,23 @@ function toReply(matches: Match[], sure: number, maybe: number): Pick<ChatMessag
   };
 }
 
+const MAX_WAIT_MS = 8000;
+
+/** On a slow connection the model can take minutes. Nobody should wait that long for an answer. */
+const withinTime = (loading: Promise<Embedder> | null): Promise<Embedder | null> =>
+  Promise.race([
+    loading?.catch(() => null) ?? Promise.resolve(null),
+    new Promise<null>(resolve => { setTimeout(() => resolve(null), MAX_WAIT_MS); })
+  ]);
+
+/** Word search missing a question does not prove the lessons don't cover it, so this does not claim that. */
+const wordSearchMiss = (matches: Match[]): Pick<ChatMessage, 'text' | 'links'> => {
+  const near = toReply(matches.filter(m => m.score > 0.2).slice(0, 3), 2, 0);
+  return near.links
+    ? { text: 'I am still loading and can only search by words for now. These lessons are the closest:', links: near.links }
+    : { text: 'I found nothing by searching for those words. My better search is still loading, so ask again in a minute, or name a topic such as tokens, attention or RAG.' };
+};
+
 export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [input, setInput] = useState('');
@@ -138,13 +155,13 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
         // A clear match by words can be shown at once. Anything else waits for the language model.
         const byWords = keywordSearch(index.docs, text);
         const isReady = statusRef.current === 'ready';
-        const embedder = isReady || !byWords[0] || byWords[0].score < 1 ? await embedderRef.current?.catch(() => null) : null;
+        const embedder = isReady || !byWords[0] || byWords[0].score < 1 ? await withinTime(embedderRef.current) : null;
         if (embedder) {
           const { data } = await embedder(cleanQuery(text), { pooling: 'mean', normalize: true });
           reply = toReply(semanticSearch(index, data), SEMANTIC_THRESHOLD, SEMANTIC_MAYBE);
         } else {
           reply = toReply(byWords, KEYWORD_THRESHOLD, KEYWORD_MAYBE);
-          if (!reply.links) reply.text += ' I could only search by words this time, so try naming the topic.';
+          if (!reply.links) reply = wordSearchMiss(byWords);
         }
       }
     } catch (err) {
