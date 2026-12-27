@@ -100,6 +100,9 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
     return indexRef.current;
   }, []);
 
+  // After a failed download, closing and opening the tutor tries again.
+  useEffect(() => { if (!isOpen) setStatus(prev => (prev === 'basic' ? 'idle' : prev)); }, [isOpen]);
+
   // The language model is about 23 MB, so it only loads once someone opens the tutor.
   useEffect(() => {
     if (!isOpen || status !== 'idle') return;
@@ -107,7 +110,14 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
     getIndex().catch(() => {});
     (async () => {
       try {
-        const { env, pipeline } = await import('@huggingface/transformers');
+        const [{ env, pipeline }, { default: wasm }, { default: mjs }] = await Promise.all([
+          import('@huggingface/transformers'),
+          // The engine that runs the model is served from this site, so the tutor needs no outside server.
+          import('onnxruntime-web/ort-wasm-simd-threaded.wasm?url'),
+          import('onnxruntime-web/ort-wasm-simd-threaded.mjs?url')
+        ]);
+        env.backends.onnx.wasm!.wasmPaths = { wasm, mjs };
+        env.backends.onnx.wasm!.numThreads = 1;
         env.allowLocalModels = true;
         env.allowRemoteModels = false;
         env.localModelPath = '/models/';
@@ -146,6 +156,7 @@ export const ChatTutor: React.FC<ChatTutorProps> = ({ isOpen, onToggle, question
           reply = toReply(semanticSearch(index, data), SEMANTIC_THRESHOLD, SEMANTIC_MAYBE);
         } else {
           reply = toReply(keywordSearch(index.docs, text), KEYWORD_THRESHOLD, KEYWORD_MAYBE);
+          if (!reply.links) reply.text += ' I am still using simple word search, so try naming the topic.';
         }
       }
     } catch (err) {
