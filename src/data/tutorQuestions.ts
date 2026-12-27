@@ -12,7 +12,7 @@ export const TUTOR_QUESTIONS: Record<string, string[]> = {
   system_prompt: ['how do I give the assistant a role', 'how do I set rules for the chatbot'],
   function_calling: ['how can a model use tools', 'can an llm call an api', 'what is tool use'],
   temperature: ['how do I make answers more creative', 'why do I get a different answer each time', 'what does the temperature setting do'],
-  hallucination: ['why do models make things up', 'why does ai give wrong answers', 'why does a chatbot sound sure when it is wrong'],
+  hallucination: ['why do models make things up', 'why does ai give wrong answers', 'why does ai invent facts', 'why does a chatbot sound sure when it is wrong'],
   fine_tuning: ['how do I train a model on my own data', 'what is the difference between fine-tuning and prompting', 'should I fine tune or use rag'],
 
   // Chapters
