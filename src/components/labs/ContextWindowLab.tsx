@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { markLabCompleted } from '../../data/progress';
+import { recordLabStep } from '../../data/progress';
 
 export const ContextWindowLab: React.FC = () => {
   const [maxContext, setMaxContext] = useState<number>(32); // Small window for visual demonstration
@@ -12,21 +12,18 @@ export const ContextWindowLab: React.FC = () => {
   const evictedTokens = isOverflowing ? tokens.slice(0, totalTokens - maxContext) : [];
 
   return (
-    <div style={{ padding: '1.5rem', backgroundColor: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+    <div className="lab-card">
       <div style={{ marginBottom: '1rem' }}>
-        <h3 style={{ color: '#fff', fontSize: '1.4rem', fontFamily: 'var(--font-display)' }}>
-          🧠 Context Window & KV-Cache Simulator
-        </h3>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          An LLM has a finite context window limit. When text exceeds this budget, the earliest tokens are evicted from memory, causing context loss.
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+          A model can only read a limited number of tokens at once. Many chat apps drop the oldest text when the window is full, so the model no longer sees it. Here each word counts as one token.
         </p>
       </div>
 
       {/* Controls */}
       <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ flexGrow: 1 }}>
-          <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.3rem' }}>
-            Simulated Context Window Capacity:
+          <label style={{ fontSize: '0.9rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.3rem' }}>
+            Window size
           </label>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             {[16, 32, 64, 128].map((size) => (
@@ -35,24 +32,24 @@ export const ContextWindowLab: React.FC = () => {
                 className={`btn ${maxContext === size ? 'btn-primary' : ''}`}
                 onClick={() => {
                   setMaxContext(size);
-                  markLabCompleted('transformer');
+                  recordLabStep('context');
                 }}
-                style={{ fontSize: '0.75rem', fontWeight: 700 }}
+                style={{ fontSize: '0.9rem', fontWeight: 700 }}
               >
-                {size} Tokens
+                {size} tokens
               </button>
             ))}
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '1rem', fontSize: '0.85rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', fontSize: '0.9rem' }}>
           <div>
-            <span style={{ color: 'var(--text-muted)' }}>Active Memory: </span>
-            <strong style={{ color: isOverflowing ? '#ef4444' : '#10b981' }}>{activeTokens.length} / {maxContext}</strong>
+            <span style={{ color: 'var(--text-muted)' }}>In the window: </span>
+            <strong style={{ color: isOverflowing ? '#d64545' : '#12805c' }}>{activeTokens.length} / {maxContext}</strong>
           </div>
           <div>
-            <span style={{ color: 'var(--text-muted)' }}>Evicted: </span>
-            <strong style={{ color: '#ef4444' }}>{evictedTokens.length} tokens</strong>
+            <span style={{ color: 'var(--text-muted)' }}>Dropped: </span>
+            <strong style={{ color: '#d64545' }}>{evictedTokens.length} tokens</strong>
           </div>
         </div>
       </div>
@@ -60,10 +57,11 @@ export const ContextWindowLab: React.FC = () => {
       {/* Input Text Area */}
       <div style={{ marginBottom: '1.5rem' }}>
         <textarea
+          aria-label="Your text"
           value={prompt}
           onChange={(e) => {
             setPrompt(e.target.value);
-            markLabCompleted('transformer');
+            recordLabStep('context');
           }}
           rows={3}
           style={{ width: '100%', padding: '0.8rem', borderRadius: '8px', backgroundColor: 'var(--bg-darker)', border: '1px solid var(--border-color)', color: '#fff', fontSize: '0.9rem', outline: 'none' }}
@@ -74,12 +72,12 @@ export const ContextWindowLab: React.FC = () => {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         {/* Active Tokens Box */}
         <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-          <strong style={{ color: '#34d399', fontSize: '0.85rem', display: 'block', marginBottom: '0.5rem' }}>
-            🟢 Active Context Window (In Model Memory):
+          <strong style={{ color: '#34d399', fontSize: '0.9rem', display: 'block', marginBottom: '0.5rem' }}>
+            The model can see this
           </strong>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
             {activeTokens.map((tok, i) => (
-              <span key={i} style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', backgroundColor: '#10b981', color: '#fff', fontSize: '0.78rem', fontWeight: 600 }}>
+              <span key={i} style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', backgroundColor: '#0f6b4c', color: '#fff', fontSize: '0.9rem', fontWeight: 600 }}>
                 {tok}
               </span>
             ))}
@@ -89,12 +87,12 @@ export const ContextWindowLab: React.FC = () => {
         {/* Evicted Tokens Box */}
         {evictedTokens.length > 0 && (
           <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-            <strong style={{ color: '#f87171', fontSize: '0.85rem', display: 'block', marginBottom: '0.5rem' }}>
-              🔴 Evicted Tokens (Forgotten by Model):
+            <strong style={{ color: '#f87171', fontSize: '0.9rem', display: 'block', marginBottom: '0.5rem' }}>
+              The model no longer sees this
             </strong>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', opacity: 0.7 }}>
               {evictedTokens.map((tok, i) => (
-                <span key={i} style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', backgroundColor: '#ef4444', color: '#fff', fontSize: '0.78rem', textDecoration: 'line-through' }}>
+                <span key={i} style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', backgroundColor: '#9b2c2c', color: '#fff', fontSize: '0.9rem', textDecoration: 'line-through' }}>
                   {tok}
                 </span>
               ))}

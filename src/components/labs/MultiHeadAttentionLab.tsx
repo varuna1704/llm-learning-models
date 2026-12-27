@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
-import { markLabCompleted } from '../../data/progress';
+import { recordLabStep } from '../../data/progress';
 
 interface AttentionHead {
   id: number;
   name: string;
   focus: string;
   color: string;
+  weights: number[]; // hand-made example, one value per word
 }
 
 const HEADS: AttentionHead[] = [
-  { id: 1, name: 'Head #1 (Syntactic Ties)', focus: 'Subject-Verb & Adjective-Noun dependencies', color: '#8b5cf6' },
-  { id: 2, name: 'Head #2 (Coreference)', focus: 'Pronouns to antecedent nouns ("it" → "cat")', color: '#06b6d4' },
-  { id: 3, name: 'Head #3 (Positional Proximity)', focus: 'Adjacent preceding and following tokens', color: '#f59e0b' },
-  { id: 4, name: 'Head #4 (Semantic Categories)', focus: 'Entity types and topic clusters', color: '#10b981' }
+  { id: 1, name: '1. Grammar', focus: 'Links the subject to its verb: “cat” with “sat” and “was”', color: '#2f6de0', weights: [0.2, 0.6, 1, 0.95, 0.3, 0.2, 0.5, 0.1, 0.5, 0.7, 0.9] },
+  { id: 2, name: '2. What “it” means', focus: 'Links “it” back to “cat”', color: '#0f7f8c', weights: [0.1, 0.4, 1, 0.1, 0.05, 0.05, 0.2, 0.1, 1, 0.1, 0.3] },
+  { id: 3, name: '3. Nearby words', focus: 'Looks at the words next to “sat”', color: '#b7710a', weights: [0.3, 0.4, 0.6, 1, 0.6, 0.4, 0.3, 0.2, 0.15, 0.1, 0.1] },
+  { id: 4, name: '4. Topic', focus: 'Groups the things in the scene: “cat”, “mat”, “tired”', color: '#12805c', weights: [0.05, 0.4, 1, 0.6, 0.1, 0.05, 0.9, 0.05, 0.3, 0.1, 0.7] }
 ];
 
 export const MultiHeadAttentionLab: React.FC = () => {
@@ -23,13 +24,10 @@ export const MultiHeadAttentionLab: React.FC = () => {
   const tokens = sentence.split(' ');
 
   return (
-    <div style={{ padding: '1.5rem', backgroundColor: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+    <div className="lab-card">
       <div style={{ marginBottom: '1rem' }}>
-        <h3 style={{ color: '#fff', fontSize: '1.4rem', fontFamily: 'var(--font-display)' }}>
-          🎭 Multi-Head Attention Specialist Lab
-        </h3>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          A single attention head can only focus on one relation at a time. Multi-Head Attention runs 8 to 128 parallel heads, allowing the model to analyze syntax, semantics, and position simultaneously.
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+          A transformer runs many attention heads side by side, and each can learn to notice something different. Choose a head to see its words light up. This is a hand-made example: real heads are rarely this tidy.
         </p>
       </div>
 
@@ -40,9 +38,10 @@ export const MultiHeadAttentionLab: React.FC = () => {
           return (
             <button
               key={head.id}
+              aria-pressed={isActive}
               onClick={() => {
                 setActiveHeadId(head.id);
-                markLabCompleted('attention');
+                recordLabStep('multihead');
               }}
               style={{
                 padding: '0.6rem 1rem',
@@ -50,7 +49,7 @@ export const MultiHeadAttentionLab: React.FC = () => {
                 backgroundColor: isActive ? head.color : 'var(--bg-darker)',
                 color: '#fff',
                 border: `1px solid ${isActive ? '#fff' : 'var(--border-color)'}`,
-                fontSize: '0.8rem',
+                fontSize: '0.9rem',
                 fontWeight: 700,
                 cursor: 'pointer',
                 transition: 'all 0.2s ease'
@@ -72,12 +71,11 @@ export const MultiHeadAttentionLab: React.FC = () => {
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
           <strong style={{ color: activeHead.color, fontSize: '1rem' }}>
-            Active Head: {activeHead.name}
+            Head {activeHead.name}
           </strong>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Head Size $d_k = 128$</span>
         </div>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
-          <strong>Specialization Focus:</strong> {activeHead.focus}
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: 0 }}>
+          {activeHead.focus}
         </p>
       </div>
 
@@ -85,11 +83,11 @@ export const MultiHeadAttentionLab: React.FC = () => {
       <div style={{
         padding: '1.2rem',
         borderRadius: '8px',
-        backgroundColor: '#05070a',
+        backgroundColor: 'var(--bg-code)',
         border: '1px solid var(--border-color)'
       }}>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.8rem' }}>
-          Token Stream Visualization (Head Projection Color: <span style={{ color: activeHead.color, fontWeight: 700 }}>{activeHead.color}</span>):
+        <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.8rem' }}>
+          Brighter means more attention
         </span>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -100,10 +98,10 @@ export const MultiHeadAttentionLab: React.FC = () => {
                 padding: '0.4rem 0.7rem',
                 borderRadius: '6px',
                 backgroundColor: activeHead.color,
-                opacity: 0.3 + (idx % 3) * 0.3,
+                opacity: 0.18 + activeHead.weights[idx] * 0.82,
                 color: '#fff',
                 fontWeight: 600,
-                fontSize: '0.85rem'
+                fontSize: '0.9rem'
               }}
             >
               {tok}
