@@ -1,139 +1,88 @@
-import type { Topic } from '../curriculum';
+import { chapter } from '../chapter';
 
-export const evaluationTopic: Topic = {
-  id: 'evaluation',
-  title: 'Evaluation & Testing',
-  slug: 'evaluation',
-  summary: 'Learn how to build a simple evaluation harness to test RAG retrieval and tool-calling accuracy programmatically.',
-  rootDiagramId: 'evaluation_root',
-  subDiagrams: {
-    evaluation_root: {
-      id: 'evaluation_root',
-      title: 'AI Evaluation Pipeline',
-      nodes: [
-        {
-          id: 'eval_cases',
-          label: '1. Test Cases Definition',
-          x: 50,
-          y: 150,
-          width: 150,
-          height: 70,
-          type: 'input',
-          shortExplanation: 'Defines expected inputs and outputs for testing.',
-          simpleExplanation: 'Writing down what we expect the AI to return for specific questions.',
-          detailedExplanation: `### 1. Learning Objective
-Create programmatic test cases to validate RAG retrieval and tool-calling inputs.
+export const evaluationTopic = chapter({
+  id: 'evaluation', slug: 'evaluation', root: 'evaluation_root',
+  title: 'Testing AI apps (evals)',
+  summary: 'How to test prompts, retrieval and agents against known answers instead of guessing.',
+  steps: [
+    {
+      id: 'eval_cases', label: 'Collect real cases', type: 'input',
+      shortExplanation: 'Start with 20 to 50 real inputs and write down what a good result looks like for each.',
+      simpleExplanation: 'You need an exam before you can give a mark.',
+      detailedExplanation: `### Why it matters
+A changed prompt fixes one answer and quietly breaks three others. Without a test set you find out from your users.
 
-### 2. Concept (What is it?)
-Evaluation is the systemic process of measuring model output quality against a ground-truth dataset.
+### Where cases come from
+- Real questions, with personal details removed.
+- Every mistake someone reports. Add it the same day.
+- Questions where the right answer is "I don't know".
 
-### 3. Why do we need it?
-Without a test suite, you can never tell if tweaking a system prompt made the assistant better or broke basic features.
-
-### 4. Real-Life Analogy
-Like grading a test paper. You do not just glance at the student's answers and say "looks fine"; you grade each question against an answer key (Ground Truth).
-
-### 5. Without It
-You will constantly introduce regressions, breaking tool-calling parameters while fixing spelling, without noticing it.
-
-### 6. Install
-No packages needed! Standard Python features.
-
-### 7. Syntax
+### Example
 \`\`\`python
-# Simple assertion structure
-assert expected == actual, f"Failed! Expected {expected}, got {actual}"
-\`\`\`
-
-### 8. Example
-\`\`\`python
-# program test suite
-TEST_CASES = [
-    {"query": "/add 2 3", "expected": 5.0},
-    {"query": "/remember age 25", "expected": "Saved fact"}
+CASES = [
+    {"question": "Can I return a ring after 10 days?", "must_include": ["7 days"]},
+    {"question": "Who owns the shop?", "must_say_unknown": True},
 ]
 \`\`\``
-        },
-        {
-          id: 'eval_harness',
-          label: '2. Eval Harness Run',
-          x: 250,
-          y: 150,
-          width: 150,
-          height: 70,
-          type: 'process',
-          shortExplanation: 'Executes the commands programmatically and scores the outputs.',
-          simpleExplanation: 'A script that automatically tests all questions and reports the score.',
-          detailedExplanation: `### 9. Example Code
+    },
+    {
+      id: 'eval_harness', label: 'Run them all', type: 'process',
+      shortExplanation: 'A small script sends every case to your app and saves the answers.',
+      simpleExplanation: 'One button that repeats the whole exam.',
+      detailedExplanation: `### Example
 \`\`\`python
-# Evaluation loop execution
-def run_evals(agent, cases):
-    passed = 0
+def run(app, cases, times=3):
+    results = []
     for case in cases:
-        result = agent.execute(case["query"])
-        if result == case["expected"]:
-            passed += 1
-    print(f"Accuracy: {passed / len(cases) * 100}%")
+        answers = [app(case["question"]) for _ in range(times)]
+        passed = sum(grade(case, a) for a in answers)
+        results.append((case["question"], passed / times))
+    return results
 \`\`\`
 
-### 10. Behind the Scenes
-The eval harness loads configurations, boots the assistant state, runs the queries, catches exceptions, and computes final precision/recall scores.
+Run each case more than once, because answers vary. A case that passes two times out of three is a problem you would miss with one run.
 
-### 11. Project Usage
-Can be built as a separate script in the assistant root directory to run checks.
+Run the set automatically when the prompt, the model or the tools change.`
+    },
+    {
+      id: 'eval_scoring', label: 'Mark the answers', type: 'output',
+      shortExplanation: 'Use code where a rule can decide. Use a model as judge for the rest, and check the judge.',
+      simpleExplanation: 'A ruler for what can be measured, a careful reader for what can’t.',
+      detailedExplanation: `| What you check | How |
+| --- | --- |
+| Valid JSON, right number, right tool | Code |
+| Correct according to the source | A model as judge, with the source beside it |
+| Tone, clarity | A model as judge, with a short list of rules |
+| Is the judge right? | A person marks 50 answers and you compare |
 
-### 12. Code Walkthrough
-- Define queries and target tool expectations.
-- Loop and execute without waiting for user stdin.
+### Common mistakes
+- Asking the judge for a mark from 1 to 10. "Pass or fail, and why" is steadier.
+- Comparing the exact wording. Good answers can be worded in many ways.
 
-### 13. Visual Flow
-\`\`\`
-Test Suite → Execute Tool/Query → Assert Output → Output Accuracy Score
-\`\`\``
-        },
-        {
-          id: 'eval_scoring',
-          label: '3. Metric Scoring',
-          x: 450,
-          y: 150,
-          width: 150,
-          height: 70,
-          type: 'output',
-          shortExplanation: 'Reports final metrics: accuracy, precision, and tool-calling rates.',
-          simpleExplanation: 'The final grade sheet showing what percentage of tests passed.',
-          detailedExplanation: `### 14. Common Mistakes
-- Manual testing only: hoping the app still works.
-- Over-testing: writing assertions on model sentence flows that naturally vary.
+### For retrieval
+- **Recall**: how many of the right passages were found?
+- **Precision**: how many of the found passages were right?`
+    },
+    {
+      id: 'eval_agents', label: 'Agents and live use', type: 'process',
+      shortExplanation: 'For agents, check the final result and the path to it. After launch, keep reading real conversations.',
+      simpleExplanation: 'Look at the finished cake, and also at whether the kitchen is on fire.',
+      detailedExplanation: `### For agents
+- **Result**: is the order really cancelled in the database? Don't trust the sentence "I have cancelled it".
+- **Path**: which tools were used, in how many steps and at what cost?
+- Start every test from the same clean state.
 
-### 15. Mini Exercise
-Write a function that accepts a list of outputs and asserts that none are empty strings.
+### After launch
+- Save a **trace** of each request: prompt, tools, answer, time and cost.
+- Read a few every week. Numbers tell you that something is wrong, and reading tells you why.
+- Turn each new problem into a test case.
 
-### 16. Challenge
-Build a RAG evaluation script that checks if the retrieved text from your notes contains the correct target keywords.
+### Try it yourself
+- Take one prompt you use often. Write ten cases, run them, change one sentence and run them again.
 
-### 17. LLM Connection
-#### Level 1: Python Basics
-Standard list loops and assertions.
-#### Level 2: My Project
-Building a test file to run tool and note-retrieval evaluations.
-#### Level 3: Production AI
-Using enterprise LLM-as-a-judge frameworks (e.g., Ragas, TruLens) running on CI/CD pipelines to review product deployments.
-
-### 18. Interview Questions
-- How do you evaluate a generative AI system where outputs vary?
-- What are precision and recall in the context of RAG retrieval?
-
-### 19. Summary
-プログラム checks are the only way to scale and secure AI assistant features over time.
-
-### 20. What's Next
-Next, we study Failure Modes & Limitations.`
-        }
-      ],
-      edges: [
-        { from: 'eval_cases', to: 'eval_harness', animated: true },
-        { from: 'eval_harness', to: 'eval_scoring', animated: true }
-      ]
+### Interview questions
+- How do you test an app whose answers are different every time?
+- When would you not trust a model as judge?`
     }
-  }
-};
+  ]
+});

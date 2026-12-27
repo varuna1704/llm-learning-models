@@ -1,139 +1,78 @@
-import type { Topic } from '../curriculum';
+import { chapter } from '../chapter';
 
-export const inferenceSamplingTopic: Topic = {
-  id: 'inference_sampling',
-  title: 'Inference & Sampling',
-  slug: 'inference-sampling',
-  summary: 'Deconstruct how a trained LLM outputs responses token-by-token using temperature, top-p, and streaming logic.',
-  rootDiagramId: 'sampling_root',
-  subDiagrams: {
-    sampling_root: {
-      id: 'sampling_root',
-      title: 'Token Generation & Sampling Flow',
-      nodes: [
-        {
-          id: 'samp_logits',
-          label: '1. Logits Output',
-          x: 50,
-          y: 150,
-          width: 150,
-          height: 70,
-          type: 'llm',
-          shortExplanation: 'Raw vocabulary scores calculated by the model\'s final layer.',
-          simpleExplanation: 'The raw, unnormalized score sheet for every word in the dictionary.',
-          detailedExplanation: `### 1. Learning Objective
-Understand how models output raw logits and convert them to probability distributions.
+export const inferenceSamplingTopic = chapter({
+  id: 'inference_sampling', slug: 'inference-sampling', root: 'sampling_root',
+  title: 'How a model picks the next word',
+  summary: 'How a model writes one token at a time, and what temperature, Top-P and streaming change.',
+  steps: [
+    {
+      id: 'samp_logits', label: 'Scores become chances', type: 'llm',
+      shortExplanation: 'The model gives every token in its vocabulary a score. Softmax turns the scores into chances.',
+      simpleExplanation: 'Every word gets a number of lottery tickets. Good words get many, odd words very few.',
+      detailedExplanation: `The raw scores are called **logits**. They can be any number. **Softmax** makes them positive and lets them add up to 100%.
 
-### 2. Concept (What is it?)
-Inference is the execution phase where a trained model predicts output. Sampling is the logic of choosing a token from the calculated logit scores.
-
-### 3. Why do we need it?
-Without sampling settings, models would either repeat the exact same text every run (greedy search) or output random, incoherent words.
-
-### 4. Real-Life Analogy
-Like choosing an item from a restaurant menu. Raw scores are your interest levels. Sampling settings determine whether you always pick your #1 favorite (greedy) or occasionally try your #2 or #3 choice for variety (temperature).
-
-### 5. Without It
-You cannot adjust the creativity, determinism, or diversity of the AI's replies.
-
-### 6. Install
-\`\`\`bash
-pip install numpy
-\`\`\`
-
-### 7. Syntax
+### Example
 \`\`\`python
-# Greedy selection: pick index with highest value
-next_token = np.argmax(logits)
-\`\`\`
-
-### 8. Example
-\`\`\`python
-# Logits Softmax converting to probability
 import numpy as np
-logits = np.array([2.0, 1.0, 0.1]) # Scores for 3 tokens
-probs = np.exp(logits) / np.sum(np.exp(logits))
-print(probs) # [0.65, 0.24, 0.11]
-\`\`\``
-        },
-        {
-          id: 'samp_temp',
-          label: '2. Temperature / Top-P',
-          x: 250,
-          y: 150,
-          width: 160,
-          height: 70,
-          type: 'process',
-          shortExplanation: 'Adjusts probability scaling to control response randomness.',
-          simpleExplanation: 'A dial controlling if the AI chooses the most obvious word or gets creative.',
-          detailedExplanation: `### 9. Example Code (Temperature scaling)
+
+logits = np.array([2.0, 1.0, 0.1])
+chances = np.exp(logits) / np.exp(logits).sum()
+print(chances.round(2))     # [0.66 0.24 0.1 ]
+\`\`\`
+
+### Why it matters
+A chance says how likely a word is in this place. It does not say whether the sentence is true.`
+    },
+    {
+      id: 'samp_temp', label: 'Temperature and Top-P', type: 'process',
+      shortExplanation: 'These settings decide how often a less likely word may win.',
+      simpleExplanation: 'Temperature is the courage dial. At zero the model always plays safe.',
+      detailedExplanation: `| Setting | What it does |
+| --- | --- |
+| **Temperature** | Divides the scores. Below 1 the favourite gets stronger, above 1 the field gets more even. |
+| **Top-K** | Only the K likeliest tokens may win. |
+| **Top-P** | Only the likeliest tokens that together reach P may win. |
+
+### Example
 \`\`\`python
-# Scaling logits by temperature T
-def scale_logits(logits, T):
-    if T <= 0: return np.argmax(logits) # Deterministic
-    scaled = logits / T
-    return np.exp(scaled) / np.sum(np.exp(scaled))
+def pick(logits, temperature=0.8, top_p=0.9):
+    if temperature == 0:
+        return int(np.argmax(logits))
+    p = np.exp((logits - logits.max()) / temperature)
+    p /= p.sum()
+    order = np.argsort(-p)
+    keep = order[: np.searchsorted(np.cumsum(p[order]), top_p) + 1]
+    return int(np.random.choice(keep, p=p[keep] / p[keep].sum()))
 \`\`\`
 
-### 10. Behind the Scenes
-- **Temperature (T)** divides logits before softmax. T < 1 sharpens distributions (deterministic); T > 1 flattens them (creative).
-- **Top-P (Nucleus)** filters candidate tokens to the smallest set whose combined probability exceeds P (e.g. 0.9), discarding unlikely tail words.
+### Common mistakes
+- Changing temperature and Top-P at the same time. Change one, or you won't know what helped.
+- Expecting temperature 0 to give exactly the same text every time. It is close, but not guaranteed.
+- Sending a temperature to a model that does not accept one. Several reasoning models ignore or refuse this setting.`
+    },
+    {
+      id: 'samp_stream', label: 'Add it and repeat', type: 'output',
+      shortExplanation: 'The chosen token joins the text, and the whole process runs again for the next one.',
+      simpleExplanation: 'It writes one word, reads everything again and writes the next. It never plans the whole page in one go.',
+      detailedExplanation: `This continues until the model picks a special end token or reaches your limit. Each token can be shown as soon as it exists, which is called **streaming**.
 
-### 11. Project Usage
-Configured in API calls in \`brain.py\` to balance factual correctness (low temp) and creative conversational replies (higher temp).
-
-### 12. Code Walkthrough
-- High temperature flattens distributions, increasing chances for lower-probability tokens.
-- Top-P cuts off the "long tail" of low-probability words, preventing absolute gibberish.
-
-### 13. Visual Flow
+### Example
+\`\`\`python
+with client.messages.stream(
+    model="claude-sonnet-5-6", max_tokens=300,
+    messages=[{"role": "user", "content": "Tell me a short story."}],
+) as stream:
+    for text in stream.text_stream:
+        print(text, end="", flush=True)
 \`\`\`
-Logits [2.0, 1.0] ↓ Temp T=0.7 ↓ Scaled [2.85, 1.42] ↓ Softmax ↓ Probs [0.80, 0.20]
-\`\`\``
-        },
-        {
-          id: 'samp_stream',
-          label: '3. Token Streaming',
-          x: 460,
-          y: 150,
-          width: 150,
-          height: 70,
-          type: 'output',
-          shortExplanation: 'Outputs tokens in real-time as they are predicted.',
-          simpleExplanation: 'Showing words on the screen immediately one-by-one as the AI creates them.',
-          detailedExplanation: `### 14. Common Mistakes
-- Setting temperature to 0 when you want creative writing.
-- Mixing high temperature with very low top-p, which cancels out creative variations.
 
-### 15. Mini Exercise
-Write a function that accepts logits and returns the softmax distribution under a temperature of 0.5.
+### Why it matters
+A reply that takes 8 seconds feels slow. The same reply feels quick when the first words appear after half a second.
 
-### 16. Challenge
-Write a simulation of nucleus (top-p) sampling that drops all tokens whose cumulative sum exceeds 0.85, then re-normalizes the remaining tokens.
-
-### 17. LLM Connection
-#### Level 1: Python Basics
-Standard array operations.
-#### Level 2: My Project
-Setting \`temperature=0.0\` in Claude requests to ensure consistent tool-calling JSON outputs.
-#### Level 3: Production AI
-Configuring streaming buffers on API gateways to reduce Time-To-First-Token (TTFT) in enterprise frontends.
-
-### 18. Interview Questions
-- How does temperature affect logit probabilities mathematically?
-- What is the difference between Top-K and Top-P sampling?
-
-### 19. Summary
-Inference outputs logits, which are scaled by temperature and filtered by top-p before selection.
-
-### 20. What's Next
-Next, we study worked examples of libraries used in our assistant.`
-        }
-      ],
-      edges: [
-        { from: 'samp_logits', to: 'samp_temp', animated: true },
-        { from: 'samp_temp', to: 'samp_stream', animated: true }
-      ]
+### Interview questions
+- What does temperature do to the scores?
+- What is the difference between Top-K and Top-P?
+- Why can one unlucky word change the rest of an answer?`
     }
-  }
-};
+  ]
+});

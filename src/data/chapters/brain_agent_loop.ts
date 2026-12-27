@@ -1,145 +1,80 @@
-import type { Topic } from '../curriculum';
+import { chapter } from '../chapter';
 
-export const brainAgentLoopTopic: Topic = {
-  id: 'brain_agent_loop',
-  title: 'Brain & Agent Loop',
-  slug: 'brain-agent-loop',
-  summary: 'Examine how the LLM serves as a central brain inside an autonomous execution loop, planning steps and using tool feedback.',
-  rootDiagramId: 'agent_loop_root',
-  subDiagrams: {
-    agent_loop_root: {
-      id: 'agent_loop_root',
-      title: 'Autonomous Agent Loop',
-      nodes: [
-        {
-          id: 'loop_input',
-          label: 'User Request',
-          x: 50,
-          y: 150,
-          width: 140,
-          height: 70,
-          type: 'input',
-          shortExplanation: 'The user assigns a goal to the agent.',
-          simpleExplanation: 'The objective you want the AI to achieve.',
-          detailedExplanation: `### 1. Learning Objective
-Understand how to construct an autonomous REPL loop that routes requests to an LLM.
+export const brainAgentLoopTopic = chapter({
+  id: 'brain_agent_loop', slug: 'brain-agent-loop', root: 'agent_loop_root',
+  title: 'Agents',
+  summary: 'How an agent plans a step, uses a tool, checks the result and decides what to do next.',
+  steps: [
+    {
+      id: 'loop_input', label: 'A goal', type: 'input',
+      shortExplanation: 'You give the agent a goal, and it works out the steps.',
+      simpleExplanation: 'A chatbot answers once. An agent keeps working until the job is done.',
+      detailedExplanation: `An agent is a model that uses tools in a loop. It decides what to do, does it, looks at the result and decides again.
 
-### 2. Concept (What is it?)
-An Agent Loop is an autoregressive execution architecture where the LLM evaluates the state, decides on actions, receives feedback, and loops until the goal is met.
+### Do you need one?
+| The steps are | Use |
+| --- | --- |
+| One step | A single request |
+| Always the same | A fixed workflow in ordinary code |
+| Different every time | An agent |
 
-### 3. Why do we need it?
-Chatbots respond once and stop. Complex tasks require planning, verifying, and running multi-step tool commands.
+A workflow is cheaper, faster and easier to test. Choose an agent only when you can't list the steps beforehand.`
+    },
+    {
+      id: 'loop_eval', label: 'Decide', type: 'llm',
+      shortExplanation: 'The model reads everything so far and either asks for a tool or gives the final answer.',
+      simpleExplanation: 'It asks itself: do I know enough now, or do I need to look something up?',
+      detailedExplanation: `Early agents were told to write "Thought, Action, Observation" as plain text. This pattern is called **ReAct**. Today the API has tool use built in: the model returns a structured request, and your code runs it.
 
-### 4. Real-Life Analogy
-Like a thermostat. It reads the temperature (Observation), decides to turn on the AC (Action), checks the temperature again (Feedback loop), and stops when cool.
-
-### 5. Without It
-You would have to manually execute every single sub-step and pass the output back to the LLM yourself.
-
-### 6. Install
-\`\`\`bash
-pip install rich
-\`\`\`
-
-### 7. Syntax
+### The whole loop
 \`\`\`python
-while True:
-    user_input = input("You: ")
-    if user_input == "exit": break
-    response = brain.think(user_input)
-    print("AI:", response)
-\`\`\`
+messages = [{"role": "user", "content": goal}]
 
-### 8. Example
-\`\`\`python
-# Simple REPL state loop
-class Agent:
-    def __init__(self, brain):
-        self.brain = brain
-    def run(self):
-        while True:
-            cmd = input("> ")
-            if cmd == "exit": break
-            print(self.brain.think(cmd))
+for step in range(10):                       # never loop without a limit
+    reply = client.messages.create(
+        model="claude-sonnet-5-6", max_tokens=2000,
+        tools=TOOLS, messages=messages)
+    messages.append({"role": "assistant", "content": reply.content})
+
+    if reply.stop_reason != "tool_use":
+        break                                # it has given its answer
+
+    results = [{"type": "tool_result", "tool_use_id": call.id,
+                "content": run_tool(call.name, call.input)}
+               for call in reply.content if call.type == "tool_use"]
+    messages.append({"role": "user", "content": results})
 \`\`\``
-        },
-        {
-          id: 'loop_eval',
-          label: 'LLM Evaluator (Brain)',
-          x: 240,
-          y: 150,
-          width: 150,
-          height: 70,
-          type: 'llm',
-          shortExplanation: 'The central LLM brain determining the next action.',
-          simpleExplanation: 'The AI processor deciding if it needs tools or if it has the final answer.',
-          detailedExplanation: `### 9. Example Code (Thought Chain)
-\`\`\`python
-# ReAct pattern prompt instruction
-system_prompt = """
-You operate in a loop: Thought, Action, Observation.
-Output Thought: <reasoning> and then Action: <tool_call_json>
-"""
-\`\`\`
+    },
+    {
+      id: 'loop_output', label: 'Look at the result', type: 'output',
+      shortExplanation: 'The tool’s result goes back into the conversation, and the loop starts again.',
+      simpleExplanation: 'It tries something, sees what happened and adjusts.',
+      detailedExplanation: `The result is what keeps an agent honest. "3 tests failed" is worth more than the model's own opinion of its work. Give it a way to check itself: tests, a preview or a second look at the source.
 
-### 10. Behind the Scenes
-The LLM evaluates the conversation history in its context window. It acts as a state router, translating natural language objectives into structured JSON tool intents.
+### Common mistakes
+- Hiding errors. Return the error text, so the model can fix its request.
+- Returning huge results. Send the part that matters and offer a way to get more.`
+    },
+    {
+      id: 'loop_limits', label: 'Limits and approval', type: 'concept',
+      shortExplanation: 'Set a maximum number of steps and a budget, and ask a person before anything that can’t be undone.',
+      simpleExplanation: 'Let it draft the email. Press Send yourself.',
+      detailedExplanation: `### Always set
+- A maximum number of steps, and a time or cost limit.
+- A list of tools that need a person's approval: sending, paying, deleting, publishing.
+- A log of every tool call, so you can see what happened.
 
-### 11. Project Usage
-Implemented in \`main.py\` as the central command line REPL loop and in \`brain.py\` for Claude invocation.
+### More than one agent
+A main agent can hand side tasks to helpers, each with a clean context window. This helps with wide research. It also costs more tokens, and the helpers can disagree, so start with one.
 
-### 12. Code Walkthrough
-- \`main.py\` reads lines. Slash commands are intercepted.
-- Regular queries are routed to \`Brain.think()\` where system instructions ground the response.
+### Frameworks
+You can write the loop yourself, as shown above. LangGraph, the OpenAI Agents SDK, the Claude Agent SDK and Microsoft Agent Framework add saving, tracing and approvals.
 
-### 13. Visual Flow
-\`\`\`
-Prompt -> LLM Brain -> Tool Execution -> Observation -> Context Update -> Loop
-\`\`\``
-        },
-        {
-          id: 'loop_output',
-          label: 'Execution Feedback',
-          x: 440,
-          y: 150,
-          width: 150,
-          height: 70,
-          type: 'output',
-          shortExplanation: 'Loops observation data back to the LLM.',
-          simpleExplanation: 'Feeds the tool results back to the AI so it knows what happened.',
-          detailedExplanation: `### 14. Common Mistakes
-- Infinite loops when the LLM keeps invoking the same failing tool.
-- Exceeding context limits due to appending duplicate system logs.
-
-### 15. Mini Exercise
-Implement a command loop in python that terminates only when the user types '/quit'.
-
-### 16. Challenge
-Write an agent loop in python with a max iteration limit of 5. If it takes more than 5 steps, exit with an error.
-
-### 17. LLM Connection
-#### Level 1: Python Basics
-Basic while loops.
-#### Level 2: My Project
-Creating the console loop that routes slash commands.
-#### Level 3: Production AI
-Multi-agent systems using frameworks like LangGraph or Autogen with state databases.
-
-### 18. Interview Questions
-- What is the ReAct (Reason + Act) prompt pattern?
-- How do you prevent infinite loops in autonomous agents?
-
-### 19. Summary
-The agent loop coordinates state, LLM routing, and tool outputs into a continuous feedback cycle.
-
-### 20. What's Next
-Next, we explore the Tool Registry, which acts as the hands of the AI.`
-        }
-      ],
-      edges: [
-        { from: 'loop_input', to: 'loop_eval', animated: true },
-        { from: 'loop_eval', to: 'loop_output', animated: true }
-      ]
+### Interview questions
+- When is a fixed workflow better than an agent?
+- How do you stop an agent from looping forever?
+- Which actions should need approval, and why?`
     }
-  }
-};
+  ],
+  edges: [['loop_input', 'loop_eval'], ['loop_eval', 'loop_output', 'uses a tool'], ['loop_output', 'loop_eval', 'result'], ['loop_eval', 'loop_limits', 'every step']]
+});
