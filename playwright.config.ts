@@ -2,22 +2,13 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  timeout: 30000,
-  expect: {
-    timeout: 5000,
-  },
-  fullyParallel: false,
   workers: 1,
   reporter: 'list',
-  use: {
-    baseURL: 'http://localhost:5174',
-    trace: 'on-first-retry',
-    channel: 'chrome', // Use local system Chrome directly to avoid downloading binaries
-  },
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-  ],
+  use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry' },
+  projects: [{
+    name: 'chromium',
+    use: { ...devices['Desktop Chrome'], launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined } }
+  }],
+  // Tests the real build, not the dev server.
+  webServer: { command: 'npm run build && npm run preview -- --port 4173', url: 'http://localhost:4173', timeout: 120_000, reuseExistingServer: !process.env.CI }
 });
