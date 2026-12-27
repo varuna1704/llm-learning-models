@@ -244,7 +244,7 @@ pip install anthropic
 from anthropic import Anthropic
 client = Anthropic()
 response = client.messages.create(
-    model="claude-3-5-sonnet-latest",
+    model="claude-sonnet-5-6",
     max_tokens=100,
     messages=[{"role": "user", "content": "Hi"}]
 )
@@ -258,7 +258,7 @@ from anthropic import Anthropic
 
 client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 msg = client.messages.create(
-    model="claude-3-5-sonnet-latest",
+    model="claude-sonnet-5-6",
     max_tokens=50,
     messages=[{"role": "user", "content": "Explain RAG in one sentence."}]
 )

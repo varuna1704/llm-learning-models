@@ -3,7 +3,7 @@ import type { Topic } from '../curriculum';
 export const ragTopic: Topic = {
   id: 'rag',
   title: 'Retrieval-Augmented Generation (RAG)',
-  slug: 'retrieval-augmented-generation',
+  slug: 'rag',
   summary: 'Eliminate LLM hallucinations by retrieving relevant text fragments and injecting them directly into the context window.',
   rootDiagramId: 'rag_root',
   subDiagrams: {

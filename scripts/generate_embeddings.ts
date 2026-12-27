@@ -1,175 +1,47 @@
-import { pipeline } from '@xenova/transformers';
-import fs from 'fs';
-import path from 'path';
-import { CURRICULUM_FULL } from '../src/data/curriculum_full.js';
-import { GLOSSARY } from '../src/data/curriculum.js';
+// Builds public/search_index.json: the lesson texts plus their vectors, made with the same model the browser uses.
+import { env, pipeline } from '@huggingface/transformers';
+import fs from 'node:fs';
+import path from 'node:path';
+import { CURRICULUM_FULL } from './curriculum_full';
+import { CURRICULUM, GLOSSARY } from '../src/data/curriculum';
+import { TUTOR_QUESTIONS } from '../src/data/tutorQuestions';
+import type { LessonDoc } from '../src/lib/search';
 
-interface SearchItem {
-  type: 'topic' | 'node' | 'glossary';
-  title: string;
-  content: string;
-  targetId: string;
-  topicSlug?: string;
-  subDiagramId?: string;
-  nodeLabel?: string;
-  shortExplanation?: string;
-  simpleExplanation?: string;
-  detailedExplanation?: string;
-  topicTitle?: string;
+env.allowRemoteModels = false;
+env.localModelPath = path.resolve('public/models') + '/';
+
+const docs: LessonDoc[] = [];
+for (const term of Object.values(GLOSSARY)) {
+  docs.push({ type: 'glossary', id: term.id, title: term.term, short: term.definition, simple: term.details });
 }
-
-async function generateEmbeddingsAndIndex() {
-  console.log('Initializing feature-extraction pipeline with Xenova/all-MiniLM-L6-v2...');
-  
-  // Disable local model loading check because we want to load it from the Hugging Face hub
-  const embedder = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
-
-  console.log('Pipeline loaded. Building static search index...');
-
-  const searchIndex: SearchItem[] = [];
-
-  // 1. Index Glossary
-  Object.values(GLOSSARY).forEach(term => {
-    searchIndex.push({
-      type: 'glossary',
-      title: term.term,
-      content: `${term.term} ${term.definition} ${term.details}`.toLowerCase(),
-      targetId: term.id
-    });
-  });
-
-  // 2. Index Topics & Nodes
-  CURRICULUM_FULL.forEach(topic => {
-    searchIndex.push({
-      type: 'topic',
-      title: topic.title,
-      content: `${topic.title} ${topic.summary}`.toLowerCase(),
-      targetId: topic.id,
-      topicSlug: topic.slug,
-      subDiagramId: topic.rootDiagramId
-    });
-
-    Object.entries(topic.subDiagrams).forEach(([subId, sub]) => {
-      sub.nodes.forEach(node => {
-        searchIndex.push({
-          type: 'node',
-          title: node.label,
-          content: `${node.label} ${node.shortExplanation} ${node.simpleExplanation} ${node.detailedExplanation}`.toLowerCase(),
-          targetId: node.id,
-          topicSlug: topic.slug,
-          subDiagramId: subId,
-          nodeLabel: node.label,
-          shortExplanation: node.shortExplanation,
-          simpleExplanation: node.simpleExplanation,
-          detailedExplanation: node.detailedExplanation,
-          topicTitle: topic.title
-        });
-      });
-    });
-  });
-
-  console.log(`Generated ${searchIndex.length} search items. Computing TF-IDF properties...`);
-
-  // Compute TF-IDF
-  const N = searchIndex.length;
-  const dfs: { [word: string]: number } = {};
-  const documentVectors: { targetId: string; tfMap: { [word: string]: number } }[] = [];
-
-  searchIndex.forEach(item => {
-    const titleWords = item.title.toLowerCase().split(/[^a-z0-9]/).filter(w => w.length > 0);
-    const contentWords = item.content.split(/[^a-z0-9]/).filter(w => w.length > 0);
-
-    const tfMap: { [word: string]: number } = {};
-
-    // Add title words with a boost factor of 5
-    titleWords.forEach(w => {
-      tfMap[w] = (tfMap[w] || 0) + 5;
-    });
-
-    // Add content words
-    contentWords.forEach(w => {
-      tfMap[w] = (tfMap[w] || 0) + 1;
-    });
-
-    // Record document frequencies
-    Object.keys(tfMap).forEach(w => {
-      dfs[w] = (dfs[w] || 0) + 1;
-    });
-
-    documentVectors.push({
-      targetId: item.targetId,
-      tfMap
-    });
-  });
-
-  const idfs: { [word: string]: number } = {};
-  Object.keys(dfs).forEach(word => {
-    idfs[word] = Math.log(1 + N / (1 + dfs[word]));
-  });
-
-  console.log('TF-IDF computed. Generating 384-dimensional dense vectors...');
-
-  const embeddings: { [id: string]: number[] } = {};
-
-  async function getEmbedding(text: string): Promise<number[]> {
-    const cleanText = text.replace(/\s+/g, ' ').trim().toLowerCase();
-    const output = await embedder(cleanText, { pooling: 'mean', normalize: true });
-    return Array.from(output.data);
-  }
-
-  // Generate vectors for each search item
-  for (const item of searchIndex) {
-    let textToEmbed = '';
-    if (item.type === 'glossary') {
-      const term = GLOSSARY[item.targetId];
-      textToEmbed = `Glossary: ${term.term}\nDefinition: ${term.definition}\nDetails: ${term.details}`;
-    } else if (item.type === 'topic') {
-      const topic = CURRICULUM_FULL.find(t => t.id === item.targetId)!;
-      textToEmbed = `Topic: ${topic.title}\nSummary: ${topic.summary}`;
-    } else if (item.type === 'node') {
-      let foundNode;
-      for (const topic of CURRICULUM_FULL) {
-        for (const sub of Object.values(topic.subDiagrams)) {
-          const n = sub.nodes.find(node => node.id === item.targetId);
-          if (n) foundNode = n;
-        }
-      }
-      if (foundNode) {
-        textToEmbed = `Node: ${foundNode.label}\nSummary: ${foundNode.shortExplanation}\nExplanation: ${foundNode.detailedExplanation}\nAnalogy: ${foundNode.simpleExplanation}`;
-      } else {
-        textToEmbed = item.content;
-      }
+for (const chapter of CURRICULUM_FULL) {
+  const meta = CURRICULUM.find(t => t.slug === chapter.slug);
+  if (!meta) throw new Error(`Chapter "${chapter.slug}" is missing from the menu in curriculum.ts`);
+  if (!chapter.subDiagrams[meta.rootDiagramId]) throw new Error(`"${meta.rootDiagramId}" is not a diagram in "${meta.slug}"`);
+  docs.push({ type: 'topic', id: meta.slug, title: meta.title, topicTitle: meta.title, topicSlug: meta.slug, diagramId: meta.rootDiagramId, short: meta.summary });
+  for (const [diagramId, diagram] of Object.entries(chapter.subDiagrams)) {
+    for (const node of diagram.nodes) {
+      docs.push({ type: 'node', id: node.id, title: node.label, topicTitle: meta.title, topicSlug: meta.slug, diagramId, short: node.shortExplanation, simple: node.simpleExplanation });
     }
-    
-    embeddings[item.targetId] = await getEmbedding(textToEmbed);
-    console.log(`- Generated vector for ${item.type}: ${item.title}`);
-  }
-
-  const outputPath = path.resolve(process.cwd(), 'public/search_index.json');
-  const publicDir = path.dirname(outputPath);
-  if (!fs.existsSync(publicDir)) {
-    fs.mkdirSync(publicDir, { recursive: true });
-  }
-
-  const result = {
-    embeddings,
-    searchIndex,
-    idfs,
-    documentVectors
-  };
-
-  fs.writeFileSync(outputPath, JSON.stringify(result, null, 2));
-  console.log(`\nSuccess! Search index and embeddings saved to: ${outputPath}`);
-
-  // Delete the old embeddings.json if it exists to avoid confusion
-  const oldPath = path.resolve(process.cwd(), 'public/embeddings.json');
-  if (fs.existsSync(oldPath)) {
-    fs.unlinkSync(oldPath);
-    console.log('Removed obsolete public/embeddings.json');
   }
 }
+const known = new Set(docs.map(d => d.id));
+for (const id of Object.keys(TUTOR_QUESTIONS)) if (!known.has(id)) throw new Error(`tutorQuestions.ts: "${id}" matches no lesson`);
+docs.forEach(d => { if (TUTOR_QUESTIONS[d.id]) d.questions = TUTOR_QUESTIONS[d.id]; });
 
-generateEmbeddingsAndIndex().catch((err) => {
-  console.error('Error generating search index:', err);
-  process.exit(1);
-});
+const embed = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { dtype: 'q8' });
+const owners: number[] = [];
+const vectors: number[] = [];
+let dims = 0;
+for (const [i, doc] of docs.entries()) {
+  const texts = [`${doc.title}. ${doc.short}`, ...(doc.simple ? [`${doc.title}. ${doc.simple}`] : []), ...(doc.questions || [])];
+  for (const text of texts) {
+    const out = await embed(text.toLowerCase(), { pooling: 'mean', normalize: true });
+    const data = Array.from(out.data as Float32Array);
+    dims = data.length;
+    owners.push(i);
+    vectors.push(...data.map(v => Math.round(v * 127)));
+  }
+}
+fs.writeFileSync('public/search_index.json', JSON.stringify({ dims, docs, owners, vectors: Buffer.from(Int8Array.from(vectors).buffer).toString('base64') }));
+console.log(`${docs.length} lessons, ${owners.length} vectors, ${Math.round(fs.statSync('public/search_index.json').size / 1024)} KB`);

@@ -8,6 +8,7 @@ const onnxDir = path.join(modelDir, 'onnx');
 fs.mkdirSync(onnxDir, { recursive: true });
 
 const filesToDownload = [
+  { url: 'https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/config.json', dest: path.join(modelDir, 'config.json') },
   { url: 'https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/onnx/model_quantized.onnx', dest: path.join(onnxDir, 'model_quantized.onnx') },
   { url: 'https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/tokenizer.json', dest: path.join(modelDir, 'tokenizer.json') },
   { url: 'https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json', dest: path.join(modelDir, 'tokenizer_config.json') },

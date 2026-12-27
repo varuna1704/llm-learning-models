@@ -1,89 +1,76 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GLOSSARY } from '../data/curriculum';
 import type { DiagramNode, QuizQuestion } from '../data/curriculum';
+import { QUIZ_PASS_MARK } from '../data/progress';
 import { TextWithGlossary } from './GlossaryTooltip';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { Markdown } from './Markdown';
 
 interface ExplanationPanelProps {
   node: DiagramNode | null;
-  isOpen: boolean;
+  mode: 'node' | 'quiz';
   onClose: () => void;
+  onStartQuiz: () => void;
+  onQuizFinished?: (score: number, total: number) => void;
   onHoverTerm: (termId: string, event: React.MouseEvent) => void;
   onLeaveTerm: () => void;
-  onClickExploreSubDiagram?: (subDiagramId: string) => void;
+  onExploreSubDiagram: (subDiagramId: string) => void;
+  onOpenFullScreen: () => void;
   onAskTutor: (question: string) => void;
   isSimple: boolean;
   onToggleDepth: (isSimple: boolean) => void;
-  quiz?: QuizQuestion[];
-  activeTopicTitle?: string;
-  triggerRef?: React.RefObject<HTMLElement | null>;
+  quiz: QuizQuestion[];
+  topicTitle: string;
 }
 
+/**
+ * Sits beside the diagram on wide screens and slides up from the bottom on small ones.
+ * The parent gives it a new key for each node or quiz, so its state always starts fresh.
+ */
 export const ExplanationPanel: React.FC<ExplanationPanelProps> = ({
-  node,
-  isOpen,
-  onClose,
-  onHoverTerm,
-  onLeaveTerm,
-  onClickExploreSubDiagram,
-  onAskTutor,
-  isSimple,
-  onToggleDepth,
-  quiz = [],
-  activeTopicTitle = '',
-  triggerRef,
+  node, mode, onClose, onStartQuiz, onQuizFinished, onHoverTerm, onLeaveTerm, onExploreSubDiagram,
+  onOpenFullScreen, onAskTutor, isSimple, onToggleDepth, quiz, topicTitle
 }) => {
-  const [selectedGlossaryId, setSelectedGlossaryId] = useState<string | null>(null);
-
-  // Quiz States
-  const [quizMode, setQuizMode] = useState(false);
+  const [glossaryId, setGlossaryId] = useState<string | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
-  // Focus trap for accessibility
-  const panelRef = useFocusTrap<HTMLDivElement>({ isOpen, onClose, triggerRef });
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, [glossaryId]);
 
-  // Body scroll locking when drawer is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isOpen]);
+  const shell = (title: string, badge: React.ReactNode, body: React.ReactNode, footer?: React.ReactNode, tools?: React.ReactNode) => (
+    <aside
+      className="explanation-panel"
+      aria-label={title}
+      onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
+    >
+      <div className="panel-header">
+        <div className="panel-title-container">
+          {badge}
+          <h2 className="panel-title" tabIndex={-1} ref={headingRef}>{title}</h2>
+        </div>
+        <button type="button" className="icon-btn panel-close-btn" onClick={onClose} aria-label="Close panel">×</button>
+      </div>
+      {tools}
+      <div className="panel-body">{body}</div>
+      {footer && <div className="panel-footer">{footer}</div>}
+    </aside>
+  );
 
-  // Reset toggles and quiz state when node or topic title changes
-  useEffect(() => {
-    onToggleDepth(false);
-    setSelectedGlossaryId(null);
-    setQuizMode(false);
-    setCurrentQuestionIndex(0);
-    setSelectedOptionIndex(null);
-    setSubmitted(false);
-    setScore(0);
-  }, [node, activeTopicTitle]);
-
-  if (!node) {
+  if (mode === 'quiz') {
     const handleOptionSelect = (index: number, correctIdx: number) => {
       if (submitted) return;
       setSelectedOptionIndex(index);
       setSubmitted(true);
-      if (index === correctIdx) {
-        setScore(prev => prev + 1);
-      }
+      if (index === correctIdx) setScore(prev => prev + 1);
     };
-
     const handleNextQuestion = () => {
+      if (currentQuestionIndex + 1 === quiz.length) onQuizFinished?.(score, quiz.length);
       setSubmitted(false);
       setSelectedOptionIndex(null);
       setCurrentQuestionIndex(prev => prev + 1);
     };
-
     const resetQuiz = () => {
       setSubmitted(false);
       setSelectedOptionIndex(null);
@@ -91,375 +78,205 @@ export const ExplanationPanel: React.FC<ExplanationPanelProps> = ({
       setScore(0);
     };
 
-    return (
-      <div
-        ref={panelRef}
-        className={`explanation-panel ${isOpen ? 'open' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={quizMode ? `Quiz: ${activeTopicTitle}` : activeTopicTitle || 'Topic Overview Panel'}
-        tabIndex={-1}
-      >
-        <div className="panel-header">
-          <h3 className="panel-title">
-            {quizMode ? `📝 Quiz: ${activeTopicTitle}` : activeTopicTitle || 'Select a Node'}
-          </h3>
-          <button className="panel-close-btn" onClick={onClose}>×</button>
-        </div>
-        <div className="panel-body">
-          {!quizMode ? (
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '1rem' }}>
-              <p style={{ color: 'var(--text-secondary)', lineHeight: '1.5', fontSize: '0.8rem' }}>
-                Select any node in the flowchart diagram to explore its specifications, simple analogies, and code integration.
-              </p>
-              <div style={{
-                marginTop: '1rem',
-                padding: '1.2rem',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid var(--border-color)',
-              }}>
-                <h4 style={{ color: '#fff', fontSize: '0.9rem', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  🎓 Chapter Overview Quiz
-                </h4>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  Test your understanding of the concepts in this section with a short interactive quiz.
-                </p>
-                {quiz && quiz.length > 0 ? (
-                  <button 
-                    className="btn btn-primary"
-                    style={{
-                      width: '100%',
-                      marginTop: '1rem',
-                      padding: '0.6rem',
-                      background: 'linear-gradient(135deg, var(--color-accent) 0%, #a855f7 100%)',
-                      border: 'none',
-                      fontWeight: 600,
-                      boxShadow: '0 4px 12px rgba(6, 182, 212, 0.3)',
-                      cursor: 'pointer'
-                    }}
-                    onClick={() => setQuizMode(true)}
-                  >
-                    Take Quiz ({quiz.length} Questions)
-                  </button>
-                ) : (
-                  <p style={{ fontSize: '0.75rem', color: 'var(--color-accent)', marginTop: '0.5rem' }}>
-                    Loading quiz...
-                  </p>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    return shell(`Quiz: ${topicTitle}`, null, (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {currentQuestionIndex < quiz.length ? (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    <span>Question {currentQuestionIndex + 1} of {quiz.length}</span>
-                    <span>Score: {score}/{currentQuestionIndex}</span>
-                  </div>
-                  
-                  {/* Progress bar */}
-                  <div style={{ height: '4px', width: '100%', backgroundColor: 'rgba(255, 255, 255, 0.1)', borderRadius: '2px', overflow: 'hidden' }}>
-                    <div style={{
-                      height: '100%',
-                      width: `${((currentQuestionIndex + 1) / quiz.length) * 100}%`,
-                      backgroundColor: 'var(--color-accent)',
-                      transition: 'width 0.3s ease'
-                    }}></div>
-                  </div>
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+                <span>Question {currentQuestionIndex + 1} of {quiz.length}</span>
+                <span>Score: {score}/{currentQuestionIndex}</span>
+              </div>
+              
+              {/* Progress bar */}
+              <div style={{ height: '4px', width: '100%', backgroundColor: 'rgba(255, 255, 255, 0.1)', borderRadius: '2px', overflow: 'hidden' }}>
+                <div style={{
+                  height: '100%',
+                  width: `${((currentQuestionIndex + 1) / quiz.length) * 100}%`,
+                  backgroundColor: 'var(--color-accent)',
+                  transition: 'width 0.3s ease'
+                }}></div>
+              </div>
 
-                  <h4 style={{ color: '#fff', fontSize: '0.95rem', fontWeight: 600, margin: '0.5rem 0 1rem 0', lineHeight: '1.4' }}>
-                    {quiz[currentQuestionIndex].question}
-                  </h4>
+              <h4 style={{ color: '#fff', fontSize: '0.95rem', fontWeight: 600, margin: '0.5rem 0 1rem 0', lineHeight: '1.4' }}>
+                {quiz[currentQuestionIndex].question}
+              </h4>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                    {quiz[currentQuestionIndex].options.map((option: string, idx: number) => {
-                      const correctIdx = quiz[currentQuestionIndex].correctAnswerIndex;
-                      let btnBg = 'rgba(255, 255, 255, 0.03)';
-                      let btnBorder = '1px solid var(--border-color)';
-                      let textColor = 'var(--text-primary)';
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                {quiz[currentQuestionIndex].options.map((option: string, idx: number) => {
+                  const correctIdx = quiz[currentQuestionIndex].correctAnswerIndex;
+                  let btnBg = 'rgba(255, 255, 255, 0.03)';
+                  let btnBorder = '1px solid var(--border-color)';
+                  let textColor = 'var(--text-primary)';
 
-                      if (submitted) {
-                        if (idx === correctIdx) {
-                          btnBg = 'rgba(34, 197, 94, 0.15)';
-                          btnBorder = '1px solid rgba(34, 197, 94, 0.5)';
-                          textColor = '#4ade80';
-                        } else if (idx === selectedOptionIndex) {
-                          btnBg = 'rgba(239, 68, 68, 0.15)';
-                          btnBorder = '1px solid rgba(239, 68, 68, 0.5)';
-                          textColor = '#f87171';
-                        } else {
-                          textColor = 'var(--text-muted)';
-                        }
-                      }
+                  if (submitted) {
+                    if (idx === correctIdx) {
+                      btnBg = 'rgba(34, 197, 94, 0.15)';
+                      btnBorder = '1px solid rgba(34, 197, 94, 0.5)';
+                      textColor = '#4ade80';
+                    } else if (idx === selectedOptionIndex) {
+                      btnBg = 'rgba(239, 68, 68, 0.15)';
+                      btnBorder = '1px solid rgba(239, 68, 68, 0.5)';
+                      textColor = '#f87171';
+                    } else {
+                      textColor = 'var(--text-muted)';
+                    }
+                  }
 
-                      return (
-                        <button
-                          key={idx}
-                          className="quiz-option-btn"
-                          data-option-index={idx}
-                          disabled={submitted}
-                          onClick={() => handleOptionSelect(idx, correctIdx)}
-                          style={{
-                            width: '100%',
-                            padding: '0.75rem 1rem',
-                            borderRadius: '8px',
-                            backgroundColor: btnBg,
-                            border: btnBorder,
-                            color: textColor,
-                            fontSize: '0.8rem',
-                            textAlign: 'left',
-                            cursor: submitted ? 'default' : 'pointer',
-                            transition: 'all 0.2s ease',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.5rem'
-                          }}
-                        >
-                          <span style={{
-                            width: '16px',
-                            height: '16px',
-                            borderRadius: '50%',
-                            border: '1px solid currentColor',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '0.6rem',
-                            fontWeight: 700
-                          }}>
-                            {String.fromCharCode(65 + idx)}
-                          </span>
-                          <span>{option}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {submitted && (
-                    <div style={{
-                      marginTop: '1rem',
-                      padding: '1rem',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                      borderLeft: '4px solid var(--color-accent)',
-                      fontSize: '0.75rem',
-                      lineHeight: '1.4',
-                      color: 'var(--text-secondary)'
-                    }}>
-                      <strong>💡 Explanation:</strong> {quiz[currentQuestionIndex].explanation}
-                    </div>
-                  )}
-
-                  {submitted && (
+                  return (
                     <button
-                      className="btn btn-primary"
-                      onClick={handleNextQuestion}
+                      key={idx}
+                      className="quiz-option-btn"
+                      data-option-index={idx}
+                      disabled={submitted}
+                      onClick={() => handleOptionSelect(idx, correctIdx)}
                       style={{
-                        alignSelf: 'flex-end',
-                        marginTop: '0.5rem',
-                        padding: '0.5rem 1.2rem',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
+                        width: '100%',
+                        padding: '0.75rem 1rem',
+                        borderRadius: '8px',
+                        backgroundColor: btnBg,
+                        border: btnBorder,
+                        color: textColor,
+                        fontSize: '0.9rem',
+                        textAlign: 'left',
+                        cursor: submitted ? 'default' : 'pointer',
+                        transition: 'all 0.2s ease',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
                       }}
                     >
-                      {currentQuestionIndex + 1 === quiz.length ? 'Finish Quiz' : 'Next Question →'}
+                      <span style={{
+                        width: '16px',
+                        height: '16px',
+                        borderRadius: '50%',
+                        border: '1px solid currentColor',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '0.9rem',
+                        fontWeight: 700
+                      }}>
+                        {String.fromCharCode(65 + idx)}
+                      </span>
+                      <span>{option}</span>
                     </button>
-                  )}
-                </>
-              ) : (
-                <div style={{ textAlign: 'center', padding: '2rem 1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-                  <div style={{ fontSize: '3rem' }}>🏆</div>
-                  <h4 style={{ color: '#fff', fontSize: '1.2rem', fontWeight: 700 }}>Quiz Complete!</h4>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                    You scored <strong>{score}</strong> out of <strong>{quiz.length}</strong> questions correctly.
-                  </p>
-                  <div style={{
-                    width: '70px',
-                    height: '70px',
-                    borderRadius: '50%',
-                    border: '4px solid var(--color-accent)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.2rem',
-                    fontWeight: 700,
-                    color: 'var(--color-accent)',
-                    margin: '0.5rem 0'
-                  }}>
-                    {Math.round((score / quiz.length) * 100)}%
-                  </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', width: '100%', marginTop: '1rem' }}>
-                    <button className="btn" onClick={resetQuiz} style={{ flex: 1, padding: '0.5rem', cursor: 'pointer' }}>Retry</button>
-                    <button className="btn btn-primary" onClick={() => setQuizMode(false)} style={{ flex: 1, padding: '0.5rem', cursor: 'pointer' }}>Close</button>
-                  </div>
+                  );
+                })}
+              </div>
+
+              {submitted && (
+                <div style={{
+                  marginTop: '1rem',
+                  padding: '1rem',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                  borderLeft: '4px solid var(--color-accent)',
+                  fontSize: '0.9rem',
+                  lineHeight: '1.4',
+                  color: 'var(--text-secondary)'
+                }}>
+                  <strong>Explanation:</strong> {quiz[currentQuestionIndex].explanation}
                 </div>
               )}
+
+              {submitted && (
+                <button
+                  className="btn btn-primary"
+                  onClick={handleNextQuestion}
+                  style={{
+                    alignSelf: 'flex-end',
+                    marginTop: '0.5rem',
+                    padding: '0.5rem 1.2rem',
+                    fontSize: '0.9rem',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {currentQuestionIndex + 1 === quiz.length ? 'Finish quiz' : 'Next question'}
+                </button>
+              )}
+            </>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '2rem 1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
+                                <h4 style={{ color: '#fff', fontSize: '1.2rem', fontWeight: 700 }}>Quiz complete</h4>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                You scored <strong>{score}</strong> out of <strong>{quiz.length}</strong> questions correctly.
+              </p>
+              <div style={{
+                width: '70px',
+                height: '70px',
+                borderRadius: '50%',
+                border: '4px solid var(--color-accent)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.2rem',
+                fontWeight: 700,
+                color: 'var(--color-accent)',
+                margin: '0.5rem 0'
+              }}>
+                {Math.round((score / quiz.length) * 100)}%
+              </div>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                {score / quiz.length >= QUIZ_PASS_MARK
+                  ? 'This chapter is now marked as done in your progress.'
+                  : `Get ${Math.ceil(quiz.length * QUIZ_PASS_MARK)} right to mark this chapter as done.`}
+              </p>
+              <div style={{ display: 'flex', gap: '0.5rem', width: '100%', marginTop: '1rem' }}>
+                <button className="btn" onClick={resetQuiz} style={{ flex: 1, padding: '0.5rem', cursor: 'pointer' }}>Retry</button>
+                <button className="btn btn-primary" onClick={onClose} style={{ flex: 1, padding: '0.5rem', cursor: 'pointer' }}>Close</button>
+              </div>
             </div>
           )}
-        </div>
       </div>
-    );
+    ));
   }
 
-  const nodeColorStyle = {
-    backgroundColor: `var(--color-node-${node.type})`,
-  };
+  if (!node) return null;
 
-  const handleTermClick = (termId: string) => {
-    setSelectedGlossaryId(termId);
-  };
-
-  const handleBackToNode = () => {
-    setSelectedGlossaryId(null);
-  };
-
-  // If a glossary detail is active, show the glossary page instead of the node explanation
-  if (selectedGlossaryId) {
-    const term = GLOSSARY[selectedGlossaryId];
-    return (
-      <div
-        ref={panelRef}
-        className={`explanation-panel ${isOpen ? 'open' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Glossary: ${term?.term}`}
-        tabIndex={-1}
-      >
-        <div className="panel-header">
-          <div className="panel-title-container">
-            <span className="panel-type-badge" style={{ backgroundColor: 'var(--color-accent)' }}>
-              Glossary Definition
-            </span>
-            <h3 className="panel-title">{term?.term}</h3>
-          </div>
-          <button className="panel-close-btn" onClick={onClose}>×</button>
-        </div>
-        <div className="panel-body">
-          <button className="btn" onClick={handleBackToNode} style={{ alignSelf: 'flex-start', marginBottom: '0.5rem' }}>
-            ← Back to {node.label}
-          </button>
-          <div className="panel-short-desc">
-            {term?.definition}
-          </div>
-          <div className="panel-long-desc">
-            {term?.details}
-          </div>
-        </div>
-        <div className="panel-footer">
-          <button
-            className="btn btn-primary"
-            onClick={() => onAskTutor(`Explain ${term?.term} in detail`)}
-          >
-            Ask Tutor about {term?.term}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // Format HTML-like details (split paragraphs)
-  const paragraphs = node.detailedExplanation.split('\n\n');
-
-  return (
-    <div
-      ref={panelRef}
-      className={`explanation-panel ${isOpen ? 'open' : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Node details: ${node.label}`}
-      tabIndex={-1}
-    >
-      <div className="panel-header">
-        <div className="panel-title-container">
-          <span className="panel-type-badge" style={nodeColorStyle}>
-            {node.type}
-          </span>
-          <h3 className="panel-title">{node.label}</h3>
-        </div>
-        <button className="panel-close-btn" onClick={onClose}>×</button>
-      </div>
-
-      <div className="panel-toggle-container">
-        <span className="toggle-label">Explanation Depth</span>
-        <div className="toggle-switch-wrapper">
-          <button
-            className={`toggle-switch-btn ${!isSimple ? 'active' : ''}`}
-            onClick={() => onToggleDepth(false)}
-          >
-            Detailed
-          </button>
-          <button
-            className={`toggle-switch-btn ${isSimple ? 'active' : ''}`}
-            onClick={() => onToggleDepth(true)}
-          >
-            ELI5 (Simple)
-          </button>
-        </div>
-      </div>
-
-      <div className="panel-body">
-        {isSimple ? (
-          <div className="panel-short-desc">
-            <TextWithGlossary
-              text={node.simpleExplanation}
-              onHoverTerm={onHoverTerm}
-              onLeaveTerm={onLeaveTerm}
-              onClickTerm={handleTermClick}
-            />
-          </div>
-        ) : (
-          <>
-            <div className="panel-short-desc">
-              <TextWithGlossary
-                text={node.shortExplanation}
-                onHoverTerm={onHoverTerm}
-                onLeaveTerm={onLeaveTerm}
-                onClickTerm={handleTermClick}
-              />
-            </div>
-            <div className="panel-long-desc">
-              {paragraphs.map((p, index) => (
-                <p key={index}>
-                  <TextWithGlossary
-                    text={p}
-                    onHoverTerm={onHoverTerm}
-                    onLeaveTerm={onLeaveTerm}
-                    onClickTerm={handleTermClick}
-                  />
-                </p>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="panel-footer">
-        {node.childDiagramId && onClickExploreSubDiagram && (
-          <button
-            className="btn btn-primary"
-            onClick={() => onClickExploreSubDiagram(node.childDiagramId!)}
-            style={{ backgroundColor: 'var(--color-accent)', borderColor: 'var(--color-accent)' }}
-          >
-            🔍 Zoom Into Sub-Diagram
-          </button>
-        )}
-        {quiz.length > 0 && (
-          <button
-            className="btn"
-            onClick={() => setQuizMode(true)}
-            style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
-          >
-            🧪 Take Quiz
-          </button>
-        )}
-        <button
-          className="btn"
-          onClick={() => onAskTutor(`How does the ${node.label} node work?`)}
-        >
-          💬 Ask Tutor about {node.label}
+  if (glossaryId && GLOSSARY[glossaryId]) {
+    const term = GLOSSARY[glossaryId];
+    return shell(term.term, <span className="panel-type-badge" style={{ backgroundColor: 'var(--color-accent)', color: '#14192a' }}>Glossary</span>, (
+      <>
+        <button type="button" className="btn" onClick={() => setGlossaryId(null)} style={{ alignSelf: 'flex-start' }}>
+          Back to {node.label}
         </button>
+        <p className="panel-short-desc">{term.definition}</p>
+        <p className="panel-long-desc">{term.details}</p>
+      </>
+    ));
+  }
+
+  const withGlossary = (text: string) => (
+    <TextWithGlossary text={text} onHoverTerm={onHoverTerm} onLeaveTerm={onLeaveTerm} onClickTerm={setGlossaryId} />
+  );
+
+  return shell(
+    node.label,
+    <span className="panel-type-badge" style={{ backgroundColor: `var(--color-node-${node.type})` }}>{node.type}</span>,
+    isSimple ? (
+      <p className="panel-short-desc">{withGlossary(node.simpleExplanation)}</p>
+    ) : (
+      <>
+        <p className="panel-short-desc">{withGlossary(node.shortExplanation)}</p>
+        <div className="panel-long-desc"><Markdown text={node.detailedExplanation} renderText={withGlossary} /></div>
+      </>
+    ),
+    <>
+      {node.childDiagramId && (
+        <button type="button" className="btn btn-primary" onClick={() => onExploreSubDiagram(node.childDiagramId!)}>
+          Look inside this step
+        </button>
+      )}
+      <button type="button" className="btn" onClick={() => onAskTutor(`What is ${node.label}?`)}>Ask the tutor</button>
+      {quiz.length > 0 && <button type="button" className="btn" onClick={onStartQuiz}>Take the quiz</button>}
+    </>,
+    <div className="panel-toggle-container">
+      <div className="toggle-switch-wrapper" role="group" aria-label="How much detail to show">
+        <button type="button" aria-pressed={isSimple} className={`toggle-switch-btn ${isSimple ? 'active' : ''}`} onClick={() => onToggleDepth(true)}>Simple</button>
+        <button type="button" aria-pressed={!isSimple} className={`toggle-switch-btn ${!isSimple ? 'active' : ''}`} onClick={() => onToggleDepth(false)}>Detailed</button>
       </div>
+      <button type="button" className="text-btn" onClick={onOpenFullScreen}>Full screen</button>
     </div>
   );
 };

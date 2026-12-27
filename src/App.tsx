@@ -1,563 +1,235 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { CURRICULUM, GLOSSARY, loadTopicDetails } from './data/curriculum';
-import type { TopicMetadata, Topic, SubDiagram, DiagramNode } from './data/curriculum';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CURRICULUM, loadTopicDetails, type Topic } from './data/curriculum';
+import { LABS } from './data/labs';
+import { BADGES, recordQuizResult, recordVisit, unlockedCount, useProgress } from './data/progress';
+import { MODELS_LAST_UPDATED } from './data/models';
 import { Homepage } from './components/homepage/Homepage';
 import { LabIndex } from './components/labs/LabIndex';
 import { DiagramCanvas } from './components/DiagramCanvas';
 import { ExplanationPanel } from './components/ExplanationPanel';
 import { ChatTutor } from './components/ChatTutor';
 import { ModelLibrary } from './components/ModelLibrary';
-import { GlossaryTooltip } from './components/GlossaryTooltip';
-import { LightboxModal } from './components/LightboxModal';
+import { GlossaryTooltip, TextWithGlossary } from './components/GlossaryTooltip';
+import { Markdown } from './components/Markdown';
+import { Modal } from './components/Modal';
 import { ProgressModal } from './components/progress/ProgressModal';
-import { loadUserProgress } from './data/progress';
-import { MODELS_LAST_UPDATED } from './data/models';
+import { Link } from './components/Link';
+import { navigate, toPath, useRoute, type Route } from './router';
+import { applySeo } from './seo';
 
-// URL Parsing Utility
-const parseInitialState = () => {
-  const path = window.location.pathname;
-  const searchParams = new URLSearchParams(window.location.search);
-  
-  const topicMatch = path.match(/^\/topic\/([^/]+)/);
-  const nodeMatch = path.match(/^\/topic\/([^/]+)\/node\/([^/]+)/);
-  
-  let initTopicSlug = CURRICULUM[0].slug;
-  let initNodeId = '';
-  let urlHasZoomOrPan = false;
-  let initTab: 'home' | 'diagrams' | 'labs' | 'models' = 'home';
-  
-  if (nodeMatch) {
-    initTopicSlug = nodeMatch[1];
-    initNodeId = nodeMatch[2];
-    initTab = 'diagrams';
-  } else if (topicMatch) {
-    initTopicSlug = topicMatch[1];
-    initTab = 'diagrams';
-  } else if (path.includes('/labs')) {
-    initTab = 'labs';
-  } else if (path.includes('/models')) {
-    initTab = 'models';
-  }
-  
-  let initTopic = CURRICULUM.find(t => t.slug === initTopicSlug) || CURRICULUM[0];
-  let initSubDiagramId = searchParams.get('subDiagram') || initTopic.rootDiagramId;
-  let initIsSimple = searchParams.get('depth') === 'simple';
-  let initZoom = 1;
-  let initPan = { x: 50, y: 50 };
-  
-  if (searchParams.has('zoom')) {
-    initZoom = parseFloat(searchParams.get('zoom') || '1');
-    urlHasZoomOrPan = true;
-  }
-  if (searchParams.has('panX') && searchParams.has('panY')) {
-    initPan = {
-      x: parseFloat(searchParams.get('panX') || '50'),
-      y: parseFloat(searchParams.get('panY') || '50')
-    };
-    urlHasZoomOrPan = true;
-  }
+type TopicRoute = Extract<Route, { page: 'topic' }>;
 
-  return {
-    tab: initTab,
-    topic: initTopic,
-    subDiagramId: initSubDiagramId,
-    nodeId: initNodeId,
-    isSimple: initIsSimple,
-    zoom: initZoom,
-    pan: initPan,
-    hasParams: urlHasZoomOrPan
-  };
-};
+const noop = () => {};
 
-export default function App() {
-  const parsed = useRef(parseInitialState());
-  
-  const [activeTab, setActiveTab] = useState<'home' | 'diagrams' | 'labs' | 'models'>(parsed.current.tab);
-  const [activeTopic, setActiveTopic] = useState<TopicMetadata>(parsed.current.topic);
-  const [activeTopicDetails, setActiveTopicDetails] = useState<Topic | null>(null);
-  const [activeSubDiagramId, setActiveSubDiagramId] = useState<string>(parsed.current.subDiagramId);
-  const [selectedNode, setSelectedNode] = useState<DiagramNode | null>(null);
-  const [isPanelOpen, setIsPanelOpen] = useState<boolean>(true);
-  const [targetLabId, setTargetLabId] = useState<string>('tokenizer');
-  
-  // Canvas Zoom/Pan lifted state
-  const [zoom, setZoom] = useState<number>(parsed.current.zoom);
-  const [pan, setPan] = useState<{ x: number; y: number }>(parsed.current.pan);
-  
-  // Explanation depth state
-  const [isSimple, setIsSimple] = useState<boolean>(parsed.current.isSimple);
+function TopicPage({ route, onAskTutor, onPanelChange }: { route: TopicRoute; onAskTutor: (q: string) => void; onPanelChange: (open: boolean) => void }) {
+  const [details, setDetails] = useState<Topic | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [isSimple, setIsSimple] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [tooltip, setTooltip] = useState<{ id: string; x: number; y: number } | null>(null);
 
-  // Ref to bypass centering on initial URL load
-  const preventInitialCenterRef = useRef<boolean>(parsed.current.hasParams);
+  const meta = CURRICULUM.find(t => t.slug === route.topic)!;
 
-  // Ref to queue node selection once topic details resolve
-  const initialLoadNodeIdRef = useRef<string>(parsed.current.nodeId);
-  
-  // Glossary tooltip state
-  const [hoveredTermId, setHoveredTermId] = useState<string | null>(null);
-  const [tooltipPosition, setTooltipPosition] = useState<{ x: number; y: number } | null>(null);
-
-  // Floating Chat Tutor triggered question
-  const [tutorQuestionTrigger, setTutorQuestionTrigger] = useState<string>('');
-
-  // Lightbox Modal state
-  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
-
-  // Progress Modal state
-  const [isProgressOpen, setIsProgressOpen] = useState(false);
-
-  // Scroll Position Memory per topic
-  const scrollTopMapRef = useRef<{ [key: string]: number }>({});
-  const mainContentRef = useRef<HTMLElement>(null);
-
-  const userProgress = loadUserProgress();
-
-  const handleSelectTopic = useCallback((topic: TopicMetadata) => {
-    if (mainContentRef.current) {
-      scrollTopMapRef.current[activeTopic.slug] = mainContentRef.current.scrollTop;
-    }
-    setActiveTopic(topic);
-    setActiveSubDiagramId(topic.rootDiagramId);
-    setSelectedNode(null);
-    setActiveTab('diagrams');
-    setIsPanelOpen(true);
-  }, [activeTopic.slug]);
-
-  const handleNavigateTab = (tab: 'home' | 'diagrams' | 'labs' | 'models', subItem?: string) => {
-    setActiveTab(tab);
-    if (tab === 'labs' && subItem) {
-      setTargetLabId(subItem);
-    } else if (tab === 'diagrams' && subItem) {
-      const topic = CURRICULUM.find(t => t.slug === subItem);
-      if (topic) handleSelectTopic(topic);
-    }
-  };
-
-  // Dynamically load active topic chapter details (code-splitting)
   useEffect(() => {
     let isCurrent = true;
-    setActiveTopicDetails(null);
-    
-    loadTopicDetails(activeTopic.slug)
-      .then(details => {
-        if (!isCurrent) return;
-        setActiveTopicDetails(details);
-        
-        if (initialLoadNodeIdRef.current) {
-          const sub = details.subDiagrams[activeSubDiagramId] || details.subDiagrams[details.rootDiagramId];
-          const node = sub?.nodes.find(n => n.id === initialLoadNodeIdRef.current);
-          if (node) {
-            setSelectedNode(node);
-          }
-          initialLoadNodeIdRef.current = '';
-        }
-      })
+    setFailed(false);
+    loadTopicDetails(route.topic)
+      .then(d => { if (isCurrent) setDetails(d); })
       .catch(err => {
-        console.error('Failed to load topic details dynamically:', err);
+        console.error('Could not load the chapter:', err);
+        if (isCurrent) setFailed(true);
       });
-      
-    return () => {
-      isCurrent = false;
-    };
-  }, [activeTopic, activeSubDiagramId]);
+    return () => { isCurrent = false; };
+  }, [route.topic, attempt]);
 
-  // Synchronize history URL search params and localStorage on changes
-  const writeUrlState = useCallback((
-    tab: string,
-    topicSlug: string,
-    subDiagramId: string,
-    nodeId: string | null,
-    isSimpleDepth: boolean,
-    z: number,
-    _p: { x: number; y: number }
-  ) => {
-    let path = `/${tab}`;
-    if (tab === 'diagrams') {
-      path = `/topic/${topicSlug}`;
-      if (nodeId) {
-        path += `/node/${nodeId}`;
-      }
-    }
-    
-    const params = new URLSearchParams();
-    if (subDiagramId && subDiagramId !== topicSlug) {
-      params.set('subDiagram', subDiagramId);
-    }
-    params.set('depth', isSimpleDepth ? 'simple' : 'detailed');
-    if (z !== 1) {
-      params.set('zoom', z.toFixed(2));
-    }
-
-    const searchStr = params.toString();
-    const newURL = path + (searchStr ? `?${searchStr}` : '');
-    window.history.replaceState(null, '', newURL);
-  }, []);
-
-  const debouncedUrlRef = useRef<any>(null);
-  useEffect(() => {
-    let timeoutId: any = null;
-    debouncedUrlRef.current = (
-      tab: string,
-      topicSlug: string,
-      subDiagramId: string,
-      nodeId: string | null,
-      isSimpleDepth: boolean,
-      z: number,
-      p: { x: number; y: number }
-    ) => {
-      if (timeoutId) clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        writeUrlState(tab, topicSlug, subDiagramId, nodeId, isSimpleDepth, z, p);
-      }, 250);
-    };
-
-    return () => {
-      if (timeoutId) clearTimeout(timeoutId);
-    };
-  }, [writeUrlState]);
-
-  useEffect(() => {
-    if (debouncedUrlRef.current) {
-      debouncedUrlRef.current(
-        activeTab,
-        activeTopic.slug,
-        activeSubDiagramId,
-        selectedNode?.id || null,
-        isSimple,
-        zoom,
-        pan
-      );
-    }
-  }, [activeTab, activeTopic, activeSubDiagramId, selectedNode, isSimple, zoom, pan]);
-
-  const handleZoomChange = useCallback((newZoom: number) => {
-    setZoom(newZoom);
-  }, []);
-
-  const handlePanChange = useCallback((newPan: { x: number; y: number }) => {
-    setPan(newPan);
-  }, []);
-
-  const handleToggleDepth = useCallback((simpleMode: boolean) => {
-    setIsSimple(simpleMode);
-  }, []);
-
-  const activeSubDiagram: SubDiagram | null = activeTopicDetails
-    ? (activeTopicDetails.subDiagrams[activeSubDiagramId] || activeTopicDetails.subDiagrams[activeTopicDetails.rootDiagramId])
+  // The address decides which diagram and step are open, so Back, Forward and shared links all work.
+  const diagram = details
+    ? (route.diagram && details.subDiagrams[route.diagram])
+      || Object.values(details.subDiagrams).find(s => s.nodes.some(n => n.id === route.node))
+      || details.subDiagrams[details.rootDiagramId]
     : null;
+  const node = diagram?.nodes.find(n => n.id === route.node) || null;
+  const isRoot = !details || diagram?.id === details.rootDiagramId;
+  const diagramParam = isRoot ? undefined : diagram?.id;
+  const mode = quizOpen ? 'quiz' : 'node';
+  const panelOpen = quizOpen || !!node;
 
-  const isExplanationOpen = isPanelOpen || !!selectedNode;
+  useEffect(() => { onPanelChange(panelOpen); return () => onPanelChange(false); }, [panelOpen, onPanelChange]);
+  useEffect(() => { setQuizOpen(false); setTooltip(null); }, [route]);
 
-  const getBreadcrumbs = (): string[] => {
-    const list = [activeTopic.title];
-    if (activeTopicDetails && activeSubDiagramId !== activeTopicDetails.rootDiagramId) {
-      let parentLabel = 'Details';
-      Object.values(activeTopicDetails.subDiagrams).forEach(sub => {
-        const found = sub.nodes.find(n => n.childDiagramId === activeSubDiagramId);
-        if (found) {
-          parentLabel = found.label;
-        }
-      });
-      list.push(parentLabel);
-    }
-    return list;
-  };
+  const goTo = (next: { diagram?: string; node?: string }) => navigate({ page: 'topic', topic: route.topic, ...next });
 
-  const handleNavigateBreadcrumb = (index: number) => {
-    if (index === 0 && activeTopicDetails) {
-      preventInitialCenterRef.current = false;
-      setActiveSubDiagramId(activeTopicDetails.rootDiagramId);
-      setSelectedNode(null);
-    }
-  };
+  const breadcrumbs = [meta.title];
+  if (details && diagram && !isRoot) {
+    const parent = Object.values(details.subDiagrams).flatMap(s => s.nodes).find(n => n.childDiagramId === diagram.id);
+    breadcrumbs.push(parent?.label || diagram.title);
+  }
 
-  const handleSelectNode = useCallback((node: DiagramNode | null) => {
-    setSelectedNode(node);
-    if (node) {
-      setIsPanelOpen(true);
-    }
-  }, []);
-
-  const handleClosePanel = useCallback(() => {
-    setSelectedNode(null);
-    setIsPanelOpen(false);
-  }, []);
-
-  const handleExploreSubDiagram = useCallback((subDiagramId: string) => {
-    setActiveSubDiagramId(subDiagramId);
-    setSelectedNode(null);
-  }, []);
-
-  const handleHoverTerm = (termId: string, event: React.MouseEvent) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    setTooltipPosition({
-      x: rect.left + rect.width / 2 + window.scrollX,
-      y: rect.top + window.scrollY
-    });
-    setHoveredTermId(termId);
-  };
-
-  const handleLeaveTerm = () => {
-    setHoveredTermId(null);
-    setTooltipPosition(null);
-  };
-
-  const handleNavigateToNode = (topicSlug: string, subDiagramId: string, nodeId: string) => {
-    const topic = CURRICULUM.find(t => t.slug === topicSlug);
-    if (!topic) return;
-
-    preventInitialCenterRef.current = false;
-    setActiveTab('diagrams');
-    setActiveTopic(topic);
-    setActiveSubDiagramId(subDiagramId);
-    if (nodeId) {
-      initialLoadNodeIdRef.current = nodeId;
-    } else {
-      setSelectedNode(null);
-    }
-  };
-
-  const handleNavigateToGlossary = (glossaryId: string) => {
-    const term = GLOSSARY[glossaryId];
-    if (!term) return;
-    setTutorQuestionTrigger(term.term);
-    setTimeout(() => setTutorQuestionTrigger(''), 100);
-  };
-
-  const handleAskTutor = (question: string) => {
-    setTutorQuestionTrigger(question);
-    setTimeout(() => setTutorQuestionTrigger(''), 100);
+  const showTerm = (id: string, e: React.MouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setTooltip({ id, x: Math.min(window.innerWidth - 140, Math.max(140, r.left + r.width / 2)), y: r.top });
   };
 
   return (
-    <div className="app-container">
-      {activeTab === 'diagrams' && activeTopicDetails ? (
-        <Helmet>
-          <title>{activeTopicDetails.title} | ModelMap</title>
-          <meta name="description" content={activeTopicDetails.summary || `Explore the visual interactive model explorer for ${activeTopicDetails.title}.`} />
-          <link rel="canonical" href={`https://llm-learining-models.vercel.app/topic/${activeTopic.slug}`} />
-        </Helmet>
-      ) : (
-        <Helmet>
-          <title>ModelMap | Visual AI & LLM Learning Board</title>
-          <meta name="description" content="Explore Large Language Models, Transformers, Prompting, RAG, and AI Agents through interactive click-to-explore flowcharts, a spec directory, and an AI tutor." />
-          <link rel="canonical" href="https://llm-learining-models.vercel.app/" />
-        </Helmet>
-      )}
-      {/* Sidebar Navigation */}
-      <aside className="sidebar">
-        <div className="brand-header" onClick={() => setActiveTab('home')} style={{ cursor: 'pointer' }}>
-          <div className="brand-logo">🎛️</div>
-          <h2 className="brand-title">ModelMap</h2>
+    <div className="topic-page">
+      <header className="topic-head">
+        <div>
+          <h1>{meta.title}</h1>
+          <p>{meta.summary}</p>
         </div>
+        <button type="button" className="btn btn-primary" disabled={!details?.quiz?.length} onClick={() => setQuizOpen(true)}>Take the quiz</button>
+      </header>
 
-        {/* Primary Main Menu */}
-        <div className="nav-section">
-          <h4 className="nav-label">Main Navigation</h4>
-          <ul className="nav-menu">
-            <li
-              className={`nav-item ${activeTab === 'home' ? 'active' : ''}`}
-              onClick={() => setActiveTab('home')}
-            >
-              🏠 Overview & Roadmap
-            </li>
-            <li
-              className={`nav-item ${activeTab === 'labs' ? 'active' : ''}`}
-              onClick={() => setActiveTab('labs')}
-            >
-              🧪 Interactive Labs (14)
-            </li>
-            <li
-              className={`nav-item ${activeTab === 'models' ? 'active' : ''}`}
-              onClick={() => setActiveTab('models')}
-            >
-              ⚡ Model Specs & Compare
-            </li>
-            <li
-              className="nav-item"
-              onClick={() => setIsProgressOpen(true)}
-              style={{ color: '#f59e0b', fontWeight: 600 }}
-            >
-              🏆 Achievements ({userProgress.unlockedBadgeIds.length}/9)
-            </li>
-          </ul>
-        </div>
-
-        {/* Flowchart Chapters Tree */}
-        <div className="nav-section scrollable">
-          <h4 className="nav-label">Flowchart Explorer</h4>
-          <ul className="nav-menu" role="tree" aria-label="Curriculum Topics">
-            {CURRICULUM.map((topic) => {
-              const isActive = activeTab === 'diagrams' && activeTopic.id === topic.id;
-              return (
-                <li
-                  key={topic.id}
-                  role="treeitem"
-                  aria-selected={isActive}
-                  style={{ listStyleType: 'none' }}
-                >
-                  <a
-                    href={`/topic/${topic.slug}`}
-                    className={`nav-item ${isActive ? 'active' : ''}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleSelectTopic(topic);
-                    }}
-                    style={{ textDecoration: 'none', display: 'flex' }}
-                  >
-                    📊 {topic.title}
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        {/* Footer */}
-        <div className="nav-footer">
-          <div>Visual LLM Learning Platform v2.0</div>
-          <div>Interactive Labs + Flowchart Simulators</div>
-          <div style={{ marginTop: '0.2rem', color: 'var(--color-accent)', fontWeight: 600 }}>
-            Model Data: {MODELS_LAST_UPDATED}
+      <div className={`topic-body ${panelOpen ? 'with-panel' : ''}`}>
+        {failed ? (
+          <div className="empty">
+            <p>This chapter did not load. Check your connection.</p>
+            <button type="button" className="btn" onClick={() => setAttempt(a => a + 1)}>Try again</button>
           </div>
-        </div>
-      </aside>
-
-      {/* Main Content Workspace */}
-      <main className="main-content" ref={mainContentRef}>
-        {/* Header bar */}
-        <header className="main-header">
-          <div className="header-title-container">
-            <span className="header-title">
-              {activeTab === 'home' && '🏠 ModelMap — Interactive LLM Architecture Playground'}
-              {activeTab === 'diagrams' && activeTopic.title}
-              {activeTab === 'labs' && '🧪 Interactive LLM Engineering Laboratories'}
-              {activeTab === 'models' && '⚡ AI Model Directory & Response Comparison'}
-            </span>
-          </div>
-          
-          <div className="header-actions">
-            {activeTab === 'diagrams' && (
-              <>
-                <button
-                  className="btn"
-                  onClick={() => {
-                    setSelectedNode(null);
-                    setIsPanelOpen(true);
-                  }}
-                  style={{ backgroundColor: 'rgba(139, 92, 246, 0.15)', borderColor: 'var(--color-primary)', color: '#fff' }}
-                >
-                  🧪 Take Quiz
-                </button>
-                <button className="btn" onClick={() => setIsLightboxOpen(true)}>
-                  🔍 Preview
-                </button>
-              </>
-            )}
-
-            <button
-              className="btn"
-              onClick={() => setIsProgressOpen(true)}
-              style={{ borderColor: '#f59e0b', color: '#f59e0b', fontWeight: 600 }}
-            >
-              🏆 Streak: {userProgress.streakDays}🔥
-            </button>
-
-            <button 
-              className="btn btn-primary" 
-              onClick={() => handleAskTutor('Explain how an LLM works from first principles')}
-            >
-              🎓 Ask Tutor
-            </button>
-          </div>
-        </header>
-
-        {/* Body Workspace Routing */}
-        {activeTab === 'home' && (
-          <Homepage
-            onNavigateTab={handleNavigateTab}
-            onOpenProgress={() => setIsProgressOpen(true)}
+        ) : !diagram ? (
+          <p className="empty" role="status">Loading the diagram…</p>
+        ) : (
+          <DiagramCanvas
+            subDiagram={diagram}
+            selectedNode={node}
+            onSelectNode={n => (n ? goTo({ diagram: diagramParam, node: n.id }) : node && goTo({ diagram: diagramParam }))}
+            breadcrumbs={breadcrumbs}
+            onNavigateBreadcrumb={() => goTo({})}
+            zoom={zoom}
+            onZoomChange={setZoom}
+            pan={pan}
+            onPanChange={setPan}
           />
         )}
 
-        {activeTab === 'labs' && (
-          <LabIndex initialLabId={targetLabId} />
+        {panelOpen && (
+          <ExplanationPanel
+            key={mode === 'quiz' ? 'quiz' : node?.id}
+            node={node}
+            mode={mode}
+            onClose={() => { if (quizOpen) setQuizOpen(false); else goTo({ diagram: diagramParam }); }}
+            onStartQuiz={() => setQuizOpen(true)}
+            onQuizFinished={(score, total) => recordQuizResult(route.topic, score, total)}
+            onHoverTerm={showTerm}
+            onLeaveTerm={() => setTooltip(null)}
+            onExploreSubDiagram={id => goTo({ diagram: id })}
+            onOpenFullScreen={() => setIsFullScreen(true)}
+            onAskTutor={onAskTutor}
+            isSimple={isSimple}
+            onToggleDepth={setIsSimple}
+            quiz={details?.quiz || []}
+            topicTitle={meta.title}
+          />
         )}
+      </div>
 
-        {activeTab === 'models' && (
-          <ModelLibrary />
-        )}
+      <GlossaryTooltip termId={tooltip?.id || null} position={tooltip} />
 
-        {activeTab === 'diagrams' && (
-          <>
-            {activeTopicDetails === null ? (
-              <div className="diagram-canvas-loading" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#0f172a', color: 'var(--color-accent)' }}>
-                <span className="spin-loader" style={{ fontSize: '2rem' }}>🔄</span>
-                <span>Loading Diagram Flowcharts...</span>
-              </div>
-            ) : (
-              <>
-                <DiagramCanvas
-                  subDiagram={activeSubDiagram!}
-                  selectedNode={selectedNode}
-                  onSelectNode={handleSelectNode}
-                  breadcrumbs={getBreadcrumbs()}
-                  onNavigateBreadcrumb={handleNavigateBreadcrumb}
-                  zoom={zoom}
-                  onZoomChange={handleZoomChange}
-                  pan={pan}
-                  onPanChange={handlePanChange}
-                  preventInitialCenter={preventInitialCenterRef.current}
-                />
-
-                <ExplanationPanel
-                  node={selectedNode}
-                  isOpen={isExplanationOpen}
-                  onClose={handleClosePanel}
-                  onHoverTerm={handleHoverTerm}
-                  onLeaveTerm={handleLeaveTerm}
-                  onClickExploreSubDiagram={handleExploreSubDiagram}
-                  onAskTutor={handleAskTutor}
-                  isSimple={isSimple}
-                  onToggleDepth={handleToggleDepth}
-                  quiz={activeTopicDetails?.quiz}
-                  activeTopicTitle={activeTopic.title}
-                />
-              </>
-            )}
-          </>
-        )}
-
-        {/* Floatable grounded Chat Tutor chatbot */}
-        <ChatTutor
-          onNavigateToNode={handleNavigateToNode}
-          onNavigateToGlossary={handleNavigateToGlossary}
-          triggerQuestion={tutorQuestionTrigger}
-        />
-
-        {/* Floating Tooltip Hover Portal */}
-        <GlossaryTooltip
-          termId={hoveredTermId}
-          position={tooltipPosition}
-        />
-
-        {/* Full-Screen Lightbox Preview Modal */}
-        <LightboxModal
-          isOpen={isLightboxOpen}
-          onClose={() => setIsLightboxOpen(false)}
-          title={selectedNode ? selectedNode.label : activeTopic.title}
-          type={selectedNode ? selectedNode.type : 'Chapter Overview'}
-          description={selectedNode ? selectedNode.shortExplanation : activeTopic.summary}
-          details={selectedNode ? selectedNode.detailedExplanation : undefined}
-        />
-
-        {/* Achievements & Progress Modal */}
-        <ProgressModal
-          isOpen={isProgressOpen}
-          onClose={() => setIsProgressOpen(false)}
-        />
-      </main>
+      {isFullScreen && node && (
+        <Modal title={node.label} onClose={() => setIsFullScreen(false)}>
+          <p className="panel-short-desc">{node.shortExplanation}</p>
+          <p className="panel-long-desc">{node.simpleExplanation}</p>
+          <div className="panel-long-desc">
+            <Markdown text={node.detailedExplanation} renderText={t => <TextWithGlossary text={t} onHoverTerm={noop} onLeaveTerm={noop} onClickTerm={noop} />} />
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
+
+export default function App() {
+  const route = useRoute();
+  const progress = useProgress();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isProgressOpen, setIsProgressOpen] = useState(false);
+  const [isTutorOpen, setIsTutorOpen] = useState(false);
+  const [question, setQuestion] = useState<{ id: number; text: string } | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const pageKey = route.page === 'topic' ? `topic/${route.topic}` : toPath(route);
+
+  useEffect(() => { recordVisit(); }, []);
+  useEffect(() => { applySeo(route); setMenuOpen(false); }, [route]);
+  useEffect(() => { mainRef.current?.scrollTo?.(0, 0); }, [pageKey]);
+  // On a phone the tutor covers the page, so it steps aside when one of its links is used.
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 1024px)').matches) setIsTutorOpen(false);
+  }, [route]);
+
+  const askTutor = useCallback((text: string) => {
+    setQuestion(prev => ({ id: (prev?.id || 0) + 1, text }));
+    setIsTutorOpen(true);
+  }, []);
+
+  const current = (on: boolean) => (on ? { 'aria-current': 'page' as const } : {});
+
+  return (
+    <div className="app-container">
+      <a className="skip-link" href="#main">Skip to content</a>
+
+      <div className="topbar">
+        <Link className="brand" to={{ page: 'home' }}><BrandMark />ModelMap</Link>
+        <button type="button" className="btn" onClick={() => setIsTutorOpen(true)}>Tutor</button>
+        <button type="button" className="btn" aria-expanded={menuOpen} aria-controls="sidebar" onClick={() => setMenuOpen(o => !o)}>{menuOpen ? 'Close' : 'Menu'}</button>
+      </div>
+
+      <div className="sidebar" id="sidebar" data-open={menuOpen}>
+        <Link className="brand" to={{ page: 'home' }}><BrandMark />ModelMap</Link>
+        <nav aria-label="Main">
+          <ul>
+            <li><Link className="nav-item" to={{ page: 'home' }} {...current(route.page === 'home')}>Overview</Link></li>
+            <li><Link className="nav-item" to={{ page: 'labs' }} {...current(route.page === 'labs')}>Labs <small>{progress.completedLabs.length}/{LABS.length}</small></Link></li>
+            <li><Link className="nav-item" to={{ page: 'models' }} {...current(route.page === 'models')}>AI models</Link></li>
+            <li><button type="button" className="nav-item" onClick={() => { setMenuOpen(false); setIsProgressOpen(true); }}>Your progress <small>{unlockedCount(progress)}/{BADGES.length}</small></button></li>
+          </ul>
+          <h2>Chapters</h2>
+          <ul>
+            {CURRICULUM.map(topic => (
+              <li key={topic.id}>
+                <Link className="nav-item" to={{ page: 'topic', topic: topic.slug }} {...current(route.page === 'topic' && route.topic === topic.slug)}>
+                  {topic.title}{progress.completedTopics.includes(topic.slug) && <small>Done</small>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <p className="sidebar-foot">
+          Built by <a href="https://varuna-nikam.vercel.app/">Varuna Nikam</a><br />
+          Model data checked {MODELS_LAST_UPDATED}
+        </p>
+      </div>
+
+      <main id="main" className="main-content" ref={mainRef} tabIndex={-1}>
+        {route.page === 'home' && <Homepage />}
+        {route.page === 'labs' && <LabIndex labId={route.lab} />}
+        {route.page === 'models' && <ModelLibrary />}
+        {route.page === 'topic' && <TopicPage key={route.topic} route={route} onAskTutor={askTutor} onPanelChange={setPanelOpen} />}
+        {route.page === 'notfound' && (
+          <div className="page">
+            <h1>Page not found</h1>
+            <p>This address does not match any lab or chapter.</p>
+            <p className="hero-actions"><Link className="btn btn-primary" to={{ page: 'home' }}>Go to the overview</Link><Link className="btn" to={{ page: 'labs' }}>See all labs</Link></p>
+          </div>
+        )}
+      </main>
+
+      <div className={panelOpen ? 'tutor-dock beside-panel' : 'tutor-dock'}>
+        <ChatTutor isOpen={isTutorOpen} onToggle={setIsTutorOpen} question={question} />
+      </div>
+
+      {isProgressOpen && <ProgressModal onClose={() => setIsProgressOpen(false)} />}
+    </div>
+  );
+}
+
+const BrandMark = () => (
+  <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+    <path d="M4 25V9l12 11L28 9v16" fill="none" stroke="var(--line-1)" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
+    <circle cx="16" cy="20" r="4" fill="var(--bg-dark)" stroke="#fff" strokeWidth="2.5" />
+  </svg>
+);

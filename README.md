@@ -1,119 +1,62 @@
-# 🎛️ ModelMap — AI & LLM Visual Learning Platform
+# ModelMap
 
-ModelMap is an interactive, visual-first learning application designed to help users go from "what is an LLM" to understanding complex AI workflows (like RAG and Agents) using click-to-explore flowcharts, dynamic model specifications, interactive quizzes, and an in-app Semantic RAG AI tutor.
+Learn how large language models work, with 13 clickable diagrams, 14 small interactive labs, a quiz for each chapter and a tutor that searches the lessons.
 
----
+**Live site:** https://llm-learining-models.vercel.app
 
-## 📸 Screenshots & UI Showcase
+![The learning map on the homepage](screenshots/home.png)
 
-### 1. 📊 Interactive Flowchart Canvas
-*Visual SVG diagram canvas with drag-to-pan, scroll-to-zoom, breadcrumb navigation, and an accessible text-based List View alternative.*
-![Interactive Flowchart Canvas](screenshots/01_homepage_canvas.png)
+## What it does
 
----
+- **Learning map.** One route through every lab and chapter. Finished stops are filled in.
+- **Diagrams.** Click a step to read it in simple or detailed form. There is also a list view.
+- **Labs.** Tokenizer, embeddings, attention, sampling, RAG, agents, prompt injection and more. They are simplified teaching examples, not real models, and each lab says what is simplified.
+- **Tutor.** Finds the lesson that best matches your question. A small language model (`all-MiniLM-L6-v2`) runs in the browser, so questions are not sent to an AI service. If the model can't load, the tutor uses word search. If the lessons don't cover a question, it says so.
+- **AI models.** Current models with price, context size and a link to the source, plus older models marked as retired.
+- **Progress.** Labs, quizzes, badges and days in a row, saved in your browser only.
 
-### 2. 📝 Node Explanation & Specifications Drawer
-*Slide-out panel providing ELI5 analogies, detailed technical descriptions, glossary links, and code integration specifications.*
-![Node Explanation Drawer](screenshots/02_node_explanation_drawer.png)
+| | |
+|---|---|
+| ![A diagram step](screenshots/diagram.png) | ![A quiz](screenshots/quiz.png) |
+| ![The sampling lab](screenshots/lab.png) | ![The tutor](screenshots/tutor.png) |
 
----
+## Run it
 
-### 3. 🎓 Interactive Chapter Quizzes
-*Step-by-step chapter comprehension quizzes with instant feedback, scoring progress, and explanation breakdowns.*
-![Interactive Quiz](screenshots/03_interactive_quiz.png)
+You need [Node.js](https://nodejs.org/) 22 or newer.
 
----
-
-### 4. 🔍 Fullscreen Concept Lightbox Preview
-*Full-screen concept lightbox preview with keyboard and swipe navigation controls (`ArrowLeft`, `ArrowRight`, `Escape`).*
-![Fullscreen Lightbox Preview](screenshots/04_fullscreen_lightbox.png)
-
----
-
-### 5. 🤖 Semantic AI Tutor (Client-Side RAG)
-*Draggable, collapsible AI assistant powered by Transformers.js (`all-MiniLM-L6-v2`) and precomputed TF-IDF + Levenshtein fuzzy search indices.*
-![Semantic AI Tutor RAG](screenshots/05_semantic_ai_tutor.png)
-
----
-
-### 6. ⚡ AI Model Library & Specifications Directory
-*Searchable directory of 25+ top proprietary and open-weights models (OpenAI, Anthropic, Google, Meta, DeepSeek, etc.) with multi-attribute filtering, debounced search, WAI-ARIA grid semantics, and a side-by-side comparison matrix.*
-![AI Model Library](screenshots/06_model_library.png)
-
----
-
-## 🌟 Key Features
-
-1. **Click-to-Explore Flowcharts**:
-   - Visual diagrams for core concepts: **LLM Basics**, **Transformer Architecture**, **Prompt Construction**, **RAG**, and **AI Agents**.
-   - Nodes expand into contextual side drawers explaining technical steps.
-   - Zoom in/out, pan, keyboard controls, touch pinch-to-zoom, and enter nested sub-diagrams.
-
-2. **Semantic RAG AI Chat Tutor**:
-   - Client-side embedding search engine using `@xenova/transformers` (`all-MiniLM-L6-v2`) to answer user questions about the curriculum.
-   - Draggable by mouse anywhere on screen with non-blocking UI position.
-
-3. **Interactive Chapter Quizzes**:
-   - End-of-chapter comprehension checks with progress tracking, score breakdown, and answer rationales.
-
-4. **AI Model Specifications Directory**:
-   - Searchable database of top models with provider, modality, context window lengths, costs, and access filters.
-   - Compare up to 4 models side-by-side.
-
-5. **Accessibility & Performance First**:
-   - Full keyboard navigation (`Tab`, `Escape`, `Arrow` keys), WAI-ARIA combobox & treeview roles, non-blocking toast notifications, and `prefers-reduced-motion` compliance.
-
----
-
-## 🛠️ Technology Stack
-
-- **Framework**: React 19 + TypeScript
-- **Bundler & Build Tool**: Vite 8
-- **Embeddings & ML**: `@xenova/transformers` (Client-side `all-MiniLM-L6-v2`)
-- **Testing**: Playwright E2E Test Suite
-- **Styling**: Vanilla CSS (Cyberpunk dark slate custom design system using CSS variables)
-- **Linter**: Oxlint
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-Ensure you have [Node.js](https://nodejs.org/) installed (LTS version recommended).
-
-### Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/varuna1704/llm-learining-models.git
-   cd "model 1"
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-### Development Server
-
-Run the development server locally:
 ```bash
+git clone https://github.com/varuna1704/llm-learning-models.git
+cd llm-learning-models
+npm install
 npm run dev
 ```
-Open [http://localhost:5174](http://localhost:5174) in your browser to view the application.
 
-### Running End-to-End Tests
+Then open http://localhost:5173.
 
-Execute Playwright E2E tests:
-```bash
-npx playwright test
-```
+| Command | What it does |
+|---|---|
+| `npm run build` | Builds the site into `dist/`, with one HTML file per page for search engines |
+| `npm run preview` | Shows the built site |
+| `npm test` | Unit tests |
+| `npm run test:e2e` | Browser tests. Run `npx playwright install chromium` once first |
+| `npm run lint` | Code checks |
+| `npm run build-embeddings` | Rebuilds the tutor's search data. **Run this after you change any lesson, glossary term or tutor question** |
 
-### Building for Production
+## Where things are
 
-Compile and bundle the application for production:
-```bash
-npm run build
-```
-The output will be generated in the `dist/` directory.
+| Path | What is in it |
+|---|---|
+| `src/data/chapters/` | The lessons |
+| `src/data/quizzes.ts` | Quiz questions |
+| `src/data/models.ts` | The AI model list. Check each `sourceUrl`, then update `MODELS_LAST_UPDATED` |
+| `src/data/tutorQuestions.ts` | Everyday questions that help the tutor understand people |
+| `src/components/labs/` | The 14 labs |
+| `src/site.ts` | The public web address. Also change it in `public/robots.txt` and here if the site moves |
+
+## Built with
+
+React 19, TypeScript, Vite, Transformers.js, Vitest and Playwright. Hosted on Vercel.
+
+## Licence
+
+[MIT](LICENSE). Made by [Varuna Nikam](https://varuna-nikam.vercel.app/).

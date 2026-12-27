@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { markLabCompleted } from '../../data/progress';
+import { recordLabStep } from '../../data/progress';
 
 interface VectorWord {
   word: string;
@@ -31,7 +31,7 @@ export const EmbeddingLab: React.FC = () => {
   const objA = getWordObj(wordA) || words[0];
   const objB = getWordObj(wordB) || words[1];
 
-  // Calculate Euclidean Distance & Simulated Cosine Similarity
+  // Calculate Distance & closeness on this map
   const dx = objA.x - objB.x;
   const dy = objA.y - objB.y;
   const distance = Math.sqrt(dx * dx + dy * dy);
@@ -48,17 +48,14 @@ export const EmbeddingLab: React.FC = () => {
     };
     setWords(prev => [...prev, newWord]);
     setCustomWord('');
-    markLabCompleted('embedding');
+    recordLabStep('embedding');
   };
 
   return (
-    <div style={{ padding: '1.5rem', backgroundColor: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+    <div className="lab-card">
       <div style={{ marginBottom: '1rem' }}>
-        <h3 style={{ color: '#fff', fontSize: '1.4rem', fontFamily: 'var(--font-display)' }}>
-          📐 Interactive Embedding Space Playground
-        </h3>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          Embeddings translate words into high-dimensional vectors. Similar concepts cluster close together.
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+          Click a word to choose it, then compare it with another. Words with similar meanings sit close together. The positions here were placed by hand on a flat map; real embeddings have hundreds of dimensions.
         </p>
       </div>
 
@@ -72,13 +69,6 @@ export const EmbeddingLab: React.FC = () => {
           border: '1px solid var(--border-color)',
           overflow: 'hidden'
         }}>
-          {/* Axis Labels */}
-          <span style={{ position: 'absolute', bottom: '8px', right: '12px', fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-            Dimension X (Syntactic Role) ➔
-          </span>
-          <span style={{ position: 'absolute', top: '12px', left: '8px', fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-            ▲ Dimension Y (Semantic Category)
-          </span>
 
           {/* Grid lines */}
           <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
@@ -88,17 +78,18 @@ export const EmbeddingLab: React.FC = () => {
           {/* Scatter Points */}
           {words.map((w, idx) => {
             const isSelected = w.word === objA.word || w.word === objB.word;
-            let bgColor = '#8b5cf6';
-            if (w.category === 'animal') bgColor = '#10b981';
-            if (w.category === 'technology') bgColor = '#06b6d4';
-            if (w.category === 'custom') bgColor = '#ec4899';
+            let bgColor = '#2f6de0';
+            if (w.category === 'animal') bgColor = '#12805c';
+            if (w.category === 'technology') bgColor = '#0f7f8c';
+            if (w.category === 'custom') bgColor = '#c13a7d';
 
             return (
-              <div
+              <button
+                type="button"
                 key={idx}
                 onClick={() => {
                   setWordA(w.word);
-                  markLabCompleted('embedding');
+                  recordLabStep('embedding');
                 }}
                 style={{
                   position: 'absolute',
@@ -109,7 +100,7 @@ export const EmbeddingLab: React.FC = () => {
                   borderRadius: '15px',
                   backgroundColor: bgColor,
                   color: '#fff',
-                  fontSize: '0.75rem',
+                  fontSize: '0.9rem',
                   fontWeight: 700,
                   cursor: 'pointer',
                   boxShadow: isSelected ? '0 0 12px #fff' : '0 2px 6px rgba(0,0,0,0.5)',
@@ -118,7 +109,7 @@ export const EmbeddingLab: React.FC = () => {
                 }}
               >
                 {w.word}
-              </div>
+              </button>
             );
           })}
         </div>
@@ -127,15 +118,16 @@ export const EmbeddingLab: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: 'var(--bg-darker)', border: '1px solid var(--border-color)' }}>
             <h4 style={{ color: '#fff', fontSize: '1rem', marginBottom: '0.75rem' }}>
-              📊 Similarity Calculator
+              Compare two words
             </h4>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '1rem' }}>
               <div>
-                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Word A:</label>
+                <label style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Word A:</label>
                 <select
                   value={wordA}
-                  onChange={(e) => setWordA(e.target.value)}
+                  aria-label="Word A"
+                  onChange={(e) => { setWordA(e.target.value); recordLabStep('embedding'); }}
                   style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', backgroundColor: 'var(--bg-card)', color: '#fff', border: '1px solid var(--border-color)' }}
                 >
                   {words.map(w => <option key={w.word} value={w.word}>{w.word}</option>)}
@@ -143,10 +135,11 @@ export const EmbeddingLab: React.FC = () => {
               </div>
 
               <div>
-                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Word B:</label>
+                <label style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Word B:</label>
                 <select
                   value={wordB}
-                  onChange={(e) => setWordB(e.target.value)}
+                  aria-label="Word B"
+                  onChange={(e) => { setWordB(e.target.value); recordLabStep('embedding'); }}
                   style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', backgroundColor: 'var(--bg-card)', color: '#fff', border: '1px solid var(--border-color)' }}
                 >
                   {words.map(w => <option key={w.word} value={w.word}>{w.word}</option>)}
@@ -156,8 +149,8 @@ export const EmbeddingLab: React.FC = () => {
 
             {/* Results */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Cosine Similarity:</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Closeness on this map:</span>
                 <strong style={{ color: 'var(--color-accent)' }}>{(similarity * 100).toFixed(1)}%</strong>
               </div>
 
@@ -165,29 +158,30 @@ export const EmbeddingLab: React.FC = () => {
                 <div style={{ height: '100%', width: `${similarity * 100}%`, backgroundColor: 'var(--color-accent)', transition: 'width 0.3s ease' }} />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                <span>Euclidean Distance: {distance.toFixed(2)} units</span>
-                <span>Dim Size: 4,096</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                <span>Distance: {distance.toFixed(2)} units</span>
+                
               </div>
             </div>
           </div>
 
           {/* Vector Math Example */}
-          <div style={{ padding: '0.8rem 1rem', borderRadius: '8px', backgroundColor: 'rgba(139, 92, 246, 0.1)', border: '1px solid rgba(139, 92, 246, 0.3)', fontSize: '0.8rem' }}>
-            <strong style={{ color: '#c084fc', display: 'block', marginBottom: '0.2rem' }}>💡 Vector Algebra Formula:</strong>
+          <div style={{ padding: '0.8rem 1rem', borderRadius: '8px', backgroundColor: 'rgba(79, 140, 255, 0.1)', border: '1px solid rgba(79, 140, 255, 0.3)', fontSize: '0.9rem' }}>
+            <strong style={{ color: '#9dc0ff', display: 'block', marginBottom: '0.2rem' }}>A famous example</strong>
             <code>vec("king") - vec("man") + vec("woman") ≈ vec("queen")</code>
           </div>
 
+          <p className="lab-note" style={{ margin: 0 }}>Your own words land in a random spot, because this page has no trained model to place them.</p>
           {/* Custom Word Form */}
           <form onSubmit={handleAddCustomWord} style={{ display: 'flex', gap: '0.5rem' }}>
             <input
               type="text"
-              placeholder="Add custom word to vector space..."
+              placeholder="Add your own word"
               value={customWord}
               onChange={(e) => setCustomWord(e.target.value)}
-              style={{ flexGrow: 1, padding: '0.5rem 0.75rem', borderRadius: '6px', backgroundColor: 'var(--bg-darker)', border: '1px solid var(--border-color)', color: '#fff', fontSize: '0.85rem' }}
+              style={{ flexGrow: 1, padding: '0.5rem 0.75rem', borderRadius: '6px', backgroundColor: 'var(--bg-darker)', border: '1px solid var(--border-color)', color: '#fff', fontSize: '0.9rem' }}
             />
-            <button type="submit" className="btn btn-primary" style={{ fontSize: '0.85rem' }}>Add</button>
+            <button type="submit" className="btn btn-primary" style={{ fontSize: '0.9rem' }}>Add</button>
           </form>
         </div>
       </div>

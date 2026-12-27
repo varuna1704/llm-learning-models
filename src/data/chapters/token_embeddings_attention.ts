@@ -3,7 +3,7 @@ import type { Topic } from '../curriculum';
 export const tokenEmbeddingsAttentionTopic: Topic = {
   id: 'tokenization_embeddings_attention',
   title: 'Tokenization, Embeddings & Attention',
-  slug: 'tokenization-embeddings-attention',
+  slug: 'token-embeddings-attention',
   summary: 'Explore the mathematical foundations of LLMs: how text is tokenized, vectorized into embeddings, and processed via self-attention.',
   rootDiagramId: 'tea_root',
   subDiagrams: {

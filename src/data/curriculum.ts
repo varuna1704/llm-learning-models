@@ -120,98 +120,98 @@ export const GLOSSARY: { [key: string]: GlossaryTerm } = {
 export const CURRICULUM: TopicMetadata[] = [
   {
     id: 'llm_models',
-    title: 'AI Model Library',
+    title: 'Kinds of AI Model',
     slug: 'llm-models',
-    summary: 'Learn the classifications of modern frontier models, their stable taxonomy, and current state-of-the-art snapshots.',
+    summary: 'The main kinds of language model: closed APIs, open weights and reasoning models, and when each one makes sense.',
     rootDiagramId: 'models_root'
   },
   {
     id: 'json_memory',
     title: 'JSON & Persistable Memory',
     slug: 'json-memory',
-    summary: 'Conceptualizes persistent storage of facts using a standard JSON file.',
-    rootDiagramId: 'mem_flow_root'
+    summary: 'How an assistant can remember facts between chats by saving them in a simple JSON file.',
+    rootDiagramId: 'memory_root'
   },
   {
     id: 'token_embeddings_attention',
     title: 'Tokenization, Embeddings & Attention',
     slug: 'token-embeddings-attention',
-    summary: 'How the model reads text, processes Byte-Pair Encoding (BPE), and applies self-attention.',
-    rootDiagramId: 'tea_flow_root'
+    summary: 'How a model reads text: splitting it into tokens, turning tokens into vectors and linking words with attention.',
+    rootDiagramId: 'tea_root'
   },
   {
     id: 'inference_sampling',
     title: 'Inference & Sampling',
     slug: 'inference-sampling',
-    summary: 'Explores temperature, Top-P, Top-K, and how probabilities translate to sentences.',
-    rootDiagramId: 'samp_flow_root'
+    summary: 'How a model writes one token at a time, and what temperature, Top-P and streaming change.',
+    rootDiagramId: 'sampling_root'
   },
   {
     id: 'rag',
     title: 'Retrieval-Augmented Generation (RAG)',
     slug: 'rag',
-    summary: 'Retrieval-Augmented Generation workflows (Embeddings → Vector DBs → Chunking → Context injection).',
-    rootDiagramId: 'rag_flow_root'
+    summary: 'How retrieval-augmented generation finds the right notes and adds them to the prompt, so answers rest on your own documents.',
+    rootDiagramId: 'rag_root'
   },
   {
     id: 'brain_agent_loop',
     title: 'Brain & Agent Loop',
     slug: 'brain-agent-loop',
-    summary: 'Standard reasoning cycles: Plan, Act, Observe, Re-evaluate.',
-    rootDiagramId: 'loop_flow_root'
+    summary: 'How an agent plans a step, uses a tool, checks the result and decides what to do next.',
+    rootDiagramId: 'agent_loop_root'
   },
   {
     id: 'tool_registry',
     title: 'Tool Registry & Function Dispatching',
     slug: 'tool-registry',
-    summary: 'Schema declarations, function calling, parameter validations, and execution.',
-    rootDiagramId: 'reg_flow_root'
+    summary: 'How a model asks for a function by name and how your code checks and runs it safely.',
+    rootDiagramId: 'tool_registry_root'
   },
   {
     id: 'worked_examples',
     title: 'Worked Examples & SDKs',
     slug: 'worked-examples',
-    summary: 'Complete code walk-throughs for building search tools, weather fetchers, etc.',
-    rootDiagramId: 'ex_flow_root'
+    summary: 'Working code with requests, pydantic, python-dotenv and the Anthropic SDK, explained line by line.',
+    rootDiagramId: 'examples_root'
   },
   {
     id: 'vector_search',
     title: 'Vector Search in Practice',
     slug: 'vector-search',
-    summary: 'Deep dive into semantic similarity, cosine distance, and database indexing.',
-    rootDiagramId: 'v_search_flow_root'
+    summary: 'Keyword search compared with meaning-based search, from a small script to a vector database.',
+    rootDiagramId: 'vector_search_root'
   },
   {
     id: 'evaluation',
     title: 'Evaluation & Testing',
     slug: 'evaluation',
-    summary: 'Methods for grading prompts and model outputs against ground truths (eval frameworks).',
-    rootDiagramId: 'eval_flow_root'
+    summary: 'How to test prompts, retrieval and tool calls against known answers instead of guessing.',
+    rootDiagramId: 'evaluation_root'
   },
   {
     id: 'failure_modes',
     title: 'Failure Modes & Limitations',
     slug: 'failure-modes',
-    summary: 'Investigates hallucinations, prompt injections, output structure drift, and mitigation strategies.',
-    rootDiagramId: 'fail_flow_root'
+    summary: 'What goes wrong in AI apps: hallucinations, full context windows, rate limits and rising costs, and how to handle each.',
+    rootDiagramId: 'failure_root'
   },
   {
     id: 'security',
     title: 'LLM Security & Prompt Injection',
     slug: 'security',
-    summary: 'Best practices on API key storage, input sanitization, and executing sandboxed code.',
-    rootDiagramId: 'sec_flow_root'
+    summary: 'How prompt injection works and how to protect the tools and data your assistant can reach.',
+    rootDiagramId: 'security_root'
   },
   {
     id: 'library_basics',
     title: 'Standard Libraries & Types',
     slug: 'library-basics',
-    summary: 'Core library functions, sys, os, and built-ins required for building tools from scratch.',
-    rootDiagramId: 'lib_flow_root'
+    summary: 'The Python basics the other chapters use: os, pathlib and typing.',
+    rootDiagramId: 'lib_basics_root'
   }
 ];
 
-export const TOPIC_LOADERS: { [slug: string]: () => Promise<any> } = {
+const TOPIC_LOADERS: { [slug: string]: () => Promise<Record<string, Topic>> } = {
   'llm-models': () => import('./chapters/llm_models'),
   'json-memory': () => import('./chapters/json_memory'),
   'token-embeddings-attention': () => import('./chapters/token_embeddings_attention'),
@@ -227,14 +227,12 @@ export const TOPIC_LOADERS: { [slug: string]: () => Promise<any> } = {
   'library-basics': () => import('./chapters/library_basics')
 };
 
-import { QUIZZES } from './quizzes';
-
+/** Loads a chapter. The menu entry above decides its title, address and summary, so they can't drift apart. */
 export const loadTopicDetails = async (slug: string): Promise<Topic> => {
+  const meta = CURRICULUM.find(t => t.slug === slug);
   const loader = TOPIC_LOADERS[slug];
-  if (!loader) throw new Error(`Unknown topic slug: ${slug}`);
-  const module = await loader();
-  const keys = Object.keys(module);
-  const topic = module[keys[0]] as Topic;
-  topic.quiz = QUIZZES[topic.id] || [];
-  return topic;
+  if (!meta || !loader) throw new Error(`Unknown topic slug: ${slug}`);
+  const [module, { QUIZZES }] = await Promise.all([loader(), import('./quizzes')]);
+  const topic = Object.values(module)[0];
+  return { ...topic, ...meta, quiz: QUIZZES[meta.id] ?? [] };
 };

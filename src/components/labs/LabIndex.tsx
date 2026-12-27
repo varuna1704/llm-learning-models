@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { TokenizerLab } from './TokenizerLab';
 import { EmbeddingLab } from './EmbeddingLab';
 import { PositionalEncodingLab } from './PositionalEncodingLab';
@@ -13,106 +13,77 @@ import { AgentLab } from './AgentLab';
 import { PromptEngineeringLab } from './PromptEngineeringLab';
 import { HallucinationLab } from './HallucinationLab';
 import { PromptInjectionLab } from './PromptInjectionLab';
-import { loadUserProgress } from '../../data/progress';
+import { LABS } from '../../data/labs';
+import { STEPS_TO_COMPLETE, useProgress } from '../../data/progress';
+import { Link } from '../Link';
 
-interface LabMeta {
-  id: string;
-  title: string;
-  category: string;
-  icon: string;
-  desc: string;
-  component: React.ReactNode;
-}
+const COMPONENTS: Record<string, React.FC> = {
+  tokenizer: TokenizerLab, embedding: EmbeddingLab, positional: PositionalEncodingLab, attention: SelfAttentionLab,
+  multihead: MultiHeadAttentionLab, transformer: TransformerBlockLab, nexttoken: NextTokenPredictionLab, sampling: SamplingLab,
+  context: ContextWindowLab, rag: RagLab, agent: AgentLab, prompting: PromptEngineeringLab, hallucination: HallucinationLab,
+  security: PromptInjectionLab
+};
 
-const LABS: LabMeta[] = [
-  { id: 'tokenizer', title: 'Tokenizer Lab', category: 'Fundamentals', icon: '🪙', desc: 'BPE, WordPiece, and SentencePiece token splitters with token IDs.', component: <TokenizerLab /> },
-  { id: 'embedding', title: 'Embedding Playground', category: 'Fundamentals', icon: '📐', desc: '2D/3D vector coordinate visualizer & cosine similarity math.', component: <EmbeddingLab /> },
-  { id: 'positional', title: 'Positional Encoding', category: 'Architecture', icon: '📍', desc: 'Sine & cosine positional frequency waves added to embeddings.', component: <PositionalEncodingLab /> },
-  { id: 'attention', title: 'Self-Attention Simulator', category: 'Architecture', icon: '👁️', desc: 'Interactive Query-Key dot-product attention weight arcs.', component: <SelfAttentionLab /> },
-  { id: 'multihead', title: 'Multi-Head Attention', category: 'Architecture', icon: '🎭', desc: 'Color-coded head specialization matrices and head selectors.', component: <MultiHeadAttentionLab /> },
-  { id: 'transformer', title: 'Transformer Block', category: 'Architecture', icon: '🧱', desc: 'Exploded architecture block showing Residual Add & LayerNorm.', component: <TransformerBlockLab /> },
-  { id: 'nexttoken', title: 'Next-Token Prediction', category: 'Inference', icon: '📈', desc: 'Logit generation and Softmax probability distributions.', component: <NextTokenPredictionLab /> },
-  { id: 'sampling', title: 'Decoding & Sampling', category: 'Inference', icon: '🎲', desc: 'Live sliders for Temperature, Top-K, Top-P, and Penalties.', component: <SamplingLab /> },
-  { id: 'context', title: 'Context Window & Memory', category: 'Inference', icon: '🧠', desc: 'Sliding KV-cache memory limits and token eviction.', component: <ContextWindowLab /> },
-  { id: 'rag', title: 'RAG Pipeline Simulator', category: 'Advanced Systems', icon: '🔍', desc: 'Document chunking, vector DB search, and prompt augmentation.', component: <RagLab /> },
-  { id: 'agent', title: 'ReAct AI Agent Loop', category: 'Advanced Systems', icon: '🤖', desc: 'Autonomous Plan → Act → Observe → Memory reasoning loops.', component: <AgentLab /> },
-  { id: 'prompting', title: 'Prompt Engineering', category: 'Applied Techniques', icon: '✍️', desc: 'Side-by-side Bad vs Good vs Expert prompt evaluator.', component: <PromptEngineeringLab /> },
-  { id: 'hallucination', title: 'Hallucination Simulator', category: 'Safety & Security', icon: '⚠️', desc: 'Plausible generation vs missing knowledge demonstration.', component: <HallucinationLab /> },
-  { id: 'security', title: 'Prompt Injection Security', category: 'Safety & Security', icon: '🛡️', desc: 'Direct/indirect injection attacks and guardrail isolation.', component: <PromptInjectionLab /> }
-];
+const CATEGORIES = [...new Set(LABS.map(l => l.category))];
 
-interface LabIndexProps {
-  initialLabId?: string;
-}
+export const LabIndex: React.FC<{ labId?: string }> = ({ labId }) => {
+  const progress = useProgress();
+  const isDone = (id: string) => progress.completedLabs.includes(id);
 
-export const LabIndex: React.FC<LabIndexProps> = ({ initialLabId = 'tokenizer' }) => {
-  const [activeLabId, setActiveLabId] = useState<string>(initialLabId);
-  const progress = loadUserProgress();
+  if (!labId) {
+    return (
+      <div className="page">
+        <header className="page-head">
+          <div>
+            <h1>Interactive labs</h1>
+            <p>Small experiments, one idea each. They are simplified so you can see the idea clearly.</p>
+          </div>
+          <p className="page-count">{progress.completedLabs.length} of {LABS.length} completed</p>
+        </header>
+        {CATEGORIES.map((category, i) => (
+          <section key={category} className="lab-group" style={{ '--line': `var(--line-${i + 1})` } as React.CSSProperties}>
+            <h2>{category}</h2>
+            <ul>
+              {LABS.filter(l => l.category === category).map(lab => (
+                <li key={lab.id}>
+                  <Link to={{ page: 'labs', lab: lab.id }}>
+                    <i className={`stop lab ${isDone(lab.id) ? 'done' : ''}`} />
+                    <strong>{lab.title}</strong>
+                    <span>{lab.desc}</span>
+                    {isDone(lab.id) && <small>Done</small>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    );
+  }
 
-  const activeLab = LABS.find(l => l.id === activeLabId) || LABS[0];
+  const at = LABS.findIndex(l => l.id === labId);
+  const lab = LABS[at];
+  const previous = LABS[at - 1];
+  const next = LABS[at + 1];
+  const Lab = COMPONENTS[lab.id];
 
   return (
-    <div style={{ padding: '2rem', overflowY: 'auto', flexGrow: 1, backgroundColor: 'var(--bg-darker)' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+    <div className="page lab-page" style={{ '--line': `var(--line-${CATEGORIES.indexOf(lab.category) + 1})` } as React.CSSProperties}>
+      <Link className="back-link" to={{ page: 'labs' }}>All labs</Link>
+      <header className="page-head">
         <div>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.8rem', color: '#fff' }}>
-            🧪 Interactive LLM Engineering Laboratories
-          </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            14 hands-on visual simulators designed to build intuitive understanding of model internals.
-          </p>
+          <h1>{lab.title}</h1>
+          <p>{lab.desc}</p>
         </div>
-
-        <div style={{ fontSize: '0.85rem', color: 'var(--color-accent)', backgroundColor: 'var(--bg-dark)', padding: '0.4rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-color)', fontWeight: 600 }}>
-          Completed: {progress.completedLabs.length} / {LABS.length} Labs
-        </div>
-      </div>
-
-      {/* Lab Category Pills Navigation */}
-      <div style={{
-        display: 'flex',
-        gap: '0.5rem',
-        overflowX: 'auto',
-        paddingBottom: '0.8rem',
-        marginBottom: '1.5rem'
-      }}>
-        {LABS.map((lab) => {
-          const isActive = lab.id === activeLabId;
-          const isCompleted = progress.completedLabs.includes(lab.id);
-
-          return (
-            <button
-              key={lab.id}
-              onClick={() => setActiveLabId(lab.id)}
-              style={{
-                padding: '0.5rem 0.8rem',
-                borderRadius: '8px',
-                backgroundColor: isActive ? 'var(--color-primary)' : 'var(--bg-card)',
-                color: '#fff',
-                border: `1px solid ${isActive ? 'var(--color-primary)' : 'var(--border-color)'}`,
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <span>{lab.icon}</span>
-              <span>{lab.title}</span>
-              {isCompleted && <span style={{ fontSize: '0.65rem', color: '#34d399' }}>✓</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Active Lab Component Workspace */}
-      <div style={{ width: '100%' }}>
-        {activeLab.component}
-      </div>
+        <p className="page-count" role="status">
+          {isDone(lab.id) ? 'Lab completed' : `Try it ${STEPS_TO_COMPLETE} times to complete this lab`}
+        </p>
+      </header>
+      <Lab key={lab.id} />
+      <nav className="lab-nav" aria-label="Labs">
+        {previous ? <Link to={{ page: 'labs', lab: previous.id }}><small>Previous</small>{previous.title}</Link> : <span />}
+        {next ? <Link to={{ page: 'labs', lab: next.id }}><small>Next</small>{next.title}</Link> : <Link to={{ page: 'topic', topic: 'evaluation' }}><small>Next</small>Evaluation chapter</Link>}
+      </nav>
     </div>
   );
 };

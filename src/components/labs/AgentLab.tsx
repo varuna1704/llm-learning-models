@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { markLabCompleted } from '../../data/progress';
+import { recordLabStep } from '../../data/progress';
 
 interface AgentStep {
   step: number;
   phase: 'Thought' | 'Action' | 'Observation' | 'Final Answer';
   content: string;
-  icon: string;
   color: string;
 }
 
@@ -14,36 +13,31 @@ const SAMPLE_AGENT_TRACE: AgentStep[] = [
     step: 1,
     phase: 'Thought',
     content: 'The user wants to know the current weather in Tokyo and convert 100 USD to JPY. I need to call the weather API and currency API.',
-    icon: '🧠',
-    color: '#8b5cf6'
+    color: '#2f6de0'
   },
   {
     step: 2,
     phase: 'Action',
     content: 'Call tool `get_weather(city="Tokyo")` and `get_exchange_rate(from="USD", to="JPY")`.',
-    icon: '🛠️',
-    color: '#06b6d4'
+    color: '#0f7f8c'
   },
   {
     step: 3,
     phase: 'Observation',
     content: 'Weather API: 22°C, Partly Cloudy. Currency API: 1 USD = 154.5 JPY.',
-    icon: '👁️',
-    color: '#f59e0b'
+    color: '#b7710a'
   },
   {
     step: 4,
     phase: 'Thought',
     content: 'I now have all necessary observations to form the final answer. 100 USD equals 15,450 JPY.',
-    icon: '🧠',
-    color: '#8b5cf6'
+    color: '#2f6de0'
   },
   {
     step: 5,
     phase: 'Final Answer',
     content: 'The current weather in Tokyo is 22°C and partly cloudy. 100 USD is currently equal to 15,450 JPY.',
-    icon: '✨',
-    color: '#10b981'
+    color: '#12805c'
   }
 ];
 
@@ -53,13 +47,10 @@ export const AgentLab: React.FC = () => {
   const currentStep = SAMPLE_AGENT_TRACE[activeStepIdx];
 
   return (
-    <div style={{ padding: '1.5rem', backgroundColor: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+    <div className="lab-card">
       <div style={{ marginBottom: '1rem' }}>
-        <h3 style={{ color: '#fff', fontSize: '1.4rem', fontFamily: 'var(--font-display)' }}>
-          🤖 ReAct Autonomous AI Agent Simulator
-        </h3>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          AI Agents use the ReAct framework (Reason + Act + Observe) to execute multi-step plans using external tools and APIs.
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+          An agent repeats a simple loop: think, use a tool, read the result, think again. Step through one example. The weather and exchange rate in it are made up.
         </p>
       </div>
 
@@ -68,12 +59,13 @@ export const AgentLab: React.FC = () => {
         {SAMPLE_AGENT_TRACE.map((s, idx) => (
           <button
             key={idx}
+            aria-pressed={activeStepIdx === idx}
             className={`btn ${activeStepIdx === idx ? 'btn-primary' : ''}`}
             onClick={() => {
               setActiveStepIdx(idx);
-              markLabCompleted('agent');
+              recordLabStep('agent');
             }}
-            style={{ fontSize: '0.78rem' }}
+            style={{ fontSize: '0.9rem' }}
           >
             Step {s.step}: {s.phase}
           </button>
@@ -89,10 +81,9 @@ export const AgentLab: React.FC = () => {
         marginBottom: '1.5rem'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-          <span style={{ fontSize: '1.8rem' }}>{currentStep.icon}</span>
           <div>
-            <span style={{ fontSize: '0.7rem', color: currentStep.color, fontWeight: 800, textTransform: 'uppercase' }}>
-              Phase {currentStep.step} of 5
+            <span style={{ fontSize: '0.9rem', color: currentStep.color, fontWeight: 800, textTransform: 'uppercase' }}>
+              Step {currentStep.step} of 5
             </span>
             <h4 style={{ color: '#fff', fontSize: '1.1rem', fontFamily: 'var(--font-display)', margin: 0 }}>
               {currentStep.phase}
@@ -103,7 +94,7 @@ export const AgentLab: React.FC = () => {
         <div style={{
           padding: '1rem',
           borderRadius: '8px',
-          backgroundColor: '#05070a',
+          backgroundColor: 'var(--bg-code)',
           border: '1px solid var(--border-color)',
           color: 'var(--text-primary)',
           fontSize: '0.9rem',
@@ -121,7 +112,7 @@ export const AgentLab: React.FC = () => {
           onClick={() => setActiveStepIdx(prev => Math.max(0, prev - 1))}
           style={{ opacity: activeStepIdx === 0 ? 0.5 : 1 }}
         >
-          ← Previous Step
+          Previous step
         </button>
 
         <button
@@ -129,11 +120,11 @@ export const AgentLab: React.FC = () => {
           disabled={activeStepIdx === SAMPLE_AGENT_TRACE.length - 1}
           onClick={() => {
             setActiveStepIdx(prev => Math.min(SAMPLE_AGENT_TRACE.length - 1, prev + 1));
-            markLabCompleted('agent');
+            recordLabStep('agent');
           }}
           style={{ opacity: activeStepIdx === SAMPLE_AGENT_TRACE.length - 1 ? 0.5 : 1 }}
         >
-          Next Step ➔
+          Next step
         </button>
       </div>
     </div>
