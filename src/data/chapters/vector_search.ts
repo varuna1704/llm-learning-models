@@ -3,7 +3,7 @@ import type { Topic } from '../curriculum';
 export const vectorSearchTopic: Topic = {
   id: 'vector_search_practice',
   title: 'Vector Search in Practice',
-  slug: 'vector-search-practice',
+  slug: 'vector-search',
   summary: 'Compare TF-IDF keyword overlap with sentence-transformers search, then scale up to enterprise vector databases.',
   rootDiagramId: 'vector_search_root',
   subDiagrams: {

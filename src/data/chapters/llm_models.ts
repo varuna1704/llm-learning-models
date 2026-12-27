@@ -59,14 +59,16 @@ Choosing the exact class of model (e.g., lightweight SLM vs heavy reasoning mode
 Understand commercial frontier models, their pricing structures, and why they are used.
 
 ### 2. Concept
-Closed-source models (e.g., GPT-4o, Claude 3.5 Sonnet, Gemini 1.5 Pro) are hosted by providers who keep weights private and charge per input/output token.
+Closed-source models (e.g., GPT, Claude and Gemini) are hosted by providers who keep weights private and charge per input/output token.
 
-### 3. Snapshot: July 2026 Model Specifications
-| Model Name | Provider | Modality | Input Cost ($/M) | Output Cost ($/M) | Key Strength |
-| --- | --- | --- | --- | --- | --- |
-| **Claude 3.5 Sonnet** | Anthropic | Multimodal | $3.00 | $15.00 | Coding, logic, agent execution |
-| **GPT-4o** | OpenAI | Omnimodal | $2.50 | $10.00 | Conversational speed, vision, coding |
-| **Gemini 1.5 Pro** | Google | Multimodal | $1.25 | $5.00 | 2M context window, video parsing |
+### 3. Examples (checked 27 December 2026)
+| Model | Provider | Input ($/M tokens) | Output ($/M tokens) | Good for |
+| --- | --- | --- | --- | --- |
+| **Claude Sonnet 5.6** | Anthropic | $2.00 | $10.00 | Coding and agents at a mid price |
+| **GPT-6.2 Sol** | OpenAI | $2.00 | $10.00 | General work at a mid price |
+| **Gemini 3.8 Flash** | Google | $0.75 | $3.75 | Text, image, audio and video input |
+
+Prices change often. The Models page lists more models and links to each provider's own price page.
 
 ### 4. Code Example (Syntax)
 \`\`\`python
@@ -74,15 +76,16 @@ Closed-source models (e.g., GPT-4o, Claude 3.5 Sonnet, Gemini 1.5 Pro) are hoste
 from anthropic import Anthropic
 client = Anthropic(api_key="sk-...")
 response = client.messages.create(
-    model="claude-3-5-sonnet-latest",
+    model="claude-sonnet-5-6",
+    max_tokens=200,
     messages=[{"role": "user", "content": "Hello"}]
 )
 \`\`\`
 
 ### 5. LLM Connection
 - **Python Basics**: Simple single-call scripts.
-- **My Project**: Grounding Claude 3.5 Sonnet in custom memory.
-- **Production AI**: Orchestrating agent nodes with low-cost fallbacks (e.g., GPT-4o mini).`
+- **My Project**: Giving Claude a custom memory.
+- **Production AI**: Orchestrating agent nodes with low-cost fallbacks (e.g., GPT-6 Luna or Claude Haiku 5.5).`
         },
         {
           id: 'models_open',
@@ -98,14 +101,14 @@ response = client.messages.create(
 Understand the trade-offs of hosting open-weights models locally or in private clouds.
 
 ### 2. Concept
-Open-weights models (e.g., Llama 3.1, DeepSeek-V3) allow complete access to network weights, enabling private hosting, fine-tuning, and zero-data-leakage compliance.
+Open-weights models (e.g., Qwen, Muse Glimmer, Llama) allow complete access to network weights, enabling private hosting, fine-tuning, and zero-data-leakage compliance.
 
-### 3. Snapshot: July 2026 Open-Weights
-| Model Name | Provider | Size (Parameters) | Modality | Primary Use Case |
-| --- | --- | --- | --- | --- |
-| **Llama 3.1 70B** | Meta | 70 Billion | Text Only | General logic, local agents, fine-tuning |
-| **DeepSeek-V3** | DeepSeek | 671B (MoE) | Text Only | High-performance open alternative |
-| **Llama 3.1 8B** | Meta | 8 Billion | Text Only | Edge deployment, fast local pipelines |
+### 3. Examples (checked 27 December 2026)
+| Model | Provider | Size | Good for |
+| --- | --- | --- | --- |
+| **Muse Glimmer** | Meta | 30 billion parameters | Local agents on one graphics card |
+| **Qwen3.8-27B** | Alibaba | 27 billion parameters | Text, image and video on your own hardware |
+| **Llama 3.1 8B** | Meta | 8 billion parameters | Small and older, but easy to run on a laptop |
 
 ### 4. Code Example (Local Run)
 \`\`\`python
@@ -138,19 +141,19 @@ print(response.json()["response"])
 Understand how reinforcement-learned reasoning models operate and when to use them.
 
 ### 2. Concept
-Reasoning models (e.g., OpenAI o1, o3-mini, DeepSeek-R1) generate silent, structured reasoning steps (Chain-of-Thought) before writing the final output. This allows them to self-correct and solve complex math, logic, and coding problems.
+Reasoning models (e.g., OpenAI o1 and DeepSeek-R1) generate silent, structured reasoning steps (Chain-of-Thought) before writing the final output. This allows them to self-correct and solve complex math, logic, and coding problems.
 
 ### 3. Key Takeaway
 **IMPORTANT**: You do not need to learn every new LLM name. Learn the Transformer fundamentals. Modern models are just advanced layers on top of the same self-attention and matrix mechanics.
 
-### 4. Snapshot: July 2026 Reasoning Models
-- **OpenAI o1**: State-of-the-art complex math and coding reasoning.
-- **OpenAI o3-mini**: Fast reasoning model optimized for tool-calling and agents.
-- **DeepSeek-R1**: High-performance open-weights reasoning model.
+### 4. How it started
+- **OpenAI o1** (2024) made this style of model well known. It has since been retired.
+- **DeepSeek-R1** (2025) showed the same idea with open weights.
+- Today most leading models can think before they answer, so "reasoning" is often a setting and not a separate model.
 
 ### 5. LLM Connection
 - **Python Basics**: Querying a reasoning model directly.
-- **My Project**: Using o3-mini to solve logical steps in agent planning.
+- **My Project**: Using a reasoning model for the hard steps in agent planning.
 - **Production AI**: Routing hard tasks to reasoning models and simple tasks to SLMs to balance speed, cost, and accuracy.`
         }
       ],
