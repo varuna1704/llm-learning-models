@@ -3,6 +3,7 @@ import { answerFromModels, decodeIndex, keywordSearch, semanticSearch, KEYWORD_T
 import { sampleDistribution } from './sampling';
 import { CURRICULUM, GLOSSARY, loadTopicDetails } from '../data/curriculum';
 import { LAB_IDS } from '../data/labs';
+import { LESSONS } from '../data/course';
 import { MODELS } from '../data/models';
 import { BADGES, isUnlocked, loadUserProgress, recordLabStep, recordQuizResult, recordVisit, resetProgressCache, unlockedCount } from '../data/progress';
 import { parseRoute, toPath } from '../router';
@@ -117,6 +118,18 @@ describe('pages', () => {
   it('gives every page its own title, description and canonical', () => {
     const all = allRoutes().map(getSeo);
     for (const key of ['title', 'description', 'canonical'] as const) expect(new Set(all.map(s => s[key])).size, key).toBe(all.length);
+  });
+  it('has every lab and chapter in the course exactly once', () => {
+    expect(LESSONS.filter(l => l.kind === 'lab').map(l => l.id).sort()).toEqual([...LAB_IDS].sort());
+    expect(LESSONS.filter(l => l.kind === 'chapter').map(l => l.id).sort()).toEqual(CURRICULUM.map(c => c.slug).sort());
+  });
+  it('connects only steps that exist, and uses each step id once', async () => {
+    const seen = new Set<string>();
+    for (const t of CURRICULUM) for (const d of Object.values((await loadTopicDetails(t.slug)).subDiagrams)) {
+      const ids = d.nodes.map(n => n.id);
+      for (const id of ids) { expect(seen.has(id), id).toBe(false); seen.add(id); }
+      for (const e of d.edges) expect(ids.includes(e.from) && ids.includes(e.to), `${e.from} to ${e.to}`).toBe(true);
+    }
   });
   it('loads every chapter with a diagram and a quiz', async () => {
     for (const t of CURRICULUM) {
