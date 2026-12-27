@@ -23,8 +23,8 @@ export const GlossaryTooltip: React.FC<GlossaryTooltipProps> = ({ termId, positi
     >
       <div className="tooltip-term">{term.term}</div>
       <div className="tooltip-def">{term.definition}</div>
-      <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '6px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '4px' }}>
-        Click to read more details.
+      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '4px' }}>
+        Click to read more.
       </div>
     </div>
   );
@@ -54,7 +54,7 @@ export const TextWithGlossary: React.FC<TextWithGlossaryProps> = ({
   const keysPattern = glossaryKeys.map(key => key.replace(/_/g, '\\s+')).join('|');
   const regex = new RegExp(`\\b(${keysPattern})s?\\b`, 'gi');
 
-  const parts = [];
+  const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let match;
 
@@ -85,7 +85,8 @@ export const TextWithGlossary: React.FC<TextWithGlossaryProps> = ({
 
     if (GLOSSARY[termId]) {
       parts.push(
-        <span
+        <button
+          type="button"
           key={matchIndex}
           className="glossary-link"
           onMouseEnter={(e) => onHoverTerm(termId, e)}
@@ -93,7 +94,7 @@ export const TextWithGlossary: React.FC<TextWithGlossaryProps> = ({
           onClick={() => onClickTerm(termId)}
         >
           {matchedText}
-        </span>
+        </button>
       );
     } else {
       parts.push(matchedText);
@@ -106,33 +107,5 @@ export const TextWithGlossary: React.FC<TextWithGlossaryProps> = ({
     parts.push(text.substring(lastIndex));
   }
 
-  // Simple Markdown inline rendering for bold ** and lists
-  // Since details might contain bolding, let's do a basic render of bold text
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (typeof part !== 'string') return part;
-        
-        // Simple regex replace for markdown bolding: **text**
-        const boldRegex = /\*\*([^*]+)\*\*/g;
-        const subParts = [];
-        let subLastIndex = 0;
-        let subMatch;
-        
-        while ((subMatch = boldRegex.exec(part)) !== null) {
-          if (subMatch.index > subLastIndex) {
-            subParts.push(part.substring(subLastIndex, subMatch.index));
-          }
-          subParts.push(<strong key={subMatch.index} style={{ color: 'var(--text-primary)', fontWeight: '600' }}>{subMatch[1]}</strong>);
-          subLastIndex = boldRegex.lastIndex;
-        }
-        
-        if (subLastIndex < part.length) {
-          subParts.push(part.substring(subLastIndex));
-        }
-        
-        return <React.Fragment key={i}>{subParts}</React.Fragment>;
-      })}
-    </>
-  );
+  return <>{parts}</>;
 };

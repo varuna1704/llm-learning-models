@@ -1,82 +1,39 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatTutor } from './ChatTutor';
+import rawIndex from '../../public/search_index.json';
 
-const mockSearchIndex = {
-  embeddings: {
-    "token": [0.1, 0.2, 0.3],
-    "term_b": [0.4, 0.5, 0.6]
-  },
-  searchIndex: [
-    {
-      type: 'glossary',
-      title: 'Attention',
-      content: 'attention mechanism focusing on inputs',
-      targetId: 'token'
-    },
-    {
-      type: 'node',
-      title: 'Tokenization',
-      content: 'tokens are chunks of text',
-      targetId: 'term_b',
-      topicSlug: 'token-embeddings-attention',
-      subDiagramId: 'tea_flow_root',
-      nodeLabel: 'Tokenization',
-      shortExplanation: 'BPE chunks',
-      simpleExplanation: 'letters to blocks',
-      detailedExplanation: 'tiktoken tiktoken tiktoken',
-      topicTitle: 'Tokenization, Embeddings & Attention'
-    }
-  ],
-  idfs: {
-    "attention": 0.5,
-    "tokens": 0.5
-  },
-  documentVectors: [
-    { targetId: "token", tfMap: { "attention": 5 } },
-    { targetId: "term_b", tfMap: { "tokens": 5 } }
-  ]
-};
+// The language model needs a real browser. Without it the tutor falls back to word search.
+vi.mock('@huggingface/transformers', () => ({ env: {}, pipeline: () => Promise.reject(new Error('no model in tests')) }));
 
-describe('ChatTutor Component', () => {
+describe('ChatTutor', () => {
   beforeEach(() => {
-    window.HTMLElement.prototype.scrollIntoView = vi.fn();
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(() =>
-      Promise.resolve({
-        json: () => Promise.resolve(mockSearchIndex)
-      })
-    ));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(rawIndex) })));
   });
 
-  it('renders chat tutor and submits search', async () => {
-    const onNavigateToNode = vi.fn();
-    const onNavigateToGlossary = vi.fn();
+  const ask = (text: string) => {
+    fireEvent.change(screen.getByLabelText('Your question'), { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+  };
 
-    render(
-      <ChatTutor
-        onNavigateToNode={onNavigateToNode}
-        onNavigateToGlossary={onNavigateToGlossary}
-      />
-    );
+  it('answers from the lessons and links to the chapter', async () => {
+    render(<ChatTutor isOpen onToggle={vi.fn()} />);
+    ask('What is a token?');
+    expect(await screen.findByRole('heading', { name: 'Token' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Chapter about token' })).toHaveAttribute('href', '/topic/token-embeddings-attention');
+  });
 
-    // Expand chat widget
-    const chatHeader = screen.getByText(/Semantic AI Tutor/);
-    fireEvent.click(chatHeader);
+  it('says so when the lessons do not cover the question', async () => {
+    render(<ChatTutor isOpen onToggle={vi.fn()} />);
+    ask('how to make pasta');
+    expect(await screen.findByText(/not covered in these lessons/)).toBeInTheDocument();
+  });
 
-    // Verify welcome message is in the document
-    expect(screen.getByText(/I am your Semantic AI Tutor/)).toBeTruthy();
-
-    // Input query
-    const input = screen.getByPlaceholderText(/Ask a question/);
-    fireEvent.change(input, { target: { value: 'Attention' } });
-
-    // Submit form
-    const submitBtn = screen.getByRole('button', { name: 'Send message' });
-    fireEvent.click(submitBtn);
-
-    // Wait for the simulated delay and check response
-    await waitFor(() => {
-      expect(screen.getByText(/View Glossary: Token/)).toBeTruthy();
-    }, { timeout: 1000 });
+  it('sends a question that comes from another part of the page once', async () => {
+    const { rerender } = render(<ChatTutor isOpen onToggle={vi.fn()} question={{ id: 1, text: 'What is Embedding?' }} />);
+    rerender(<ChatTutor isOpen onToggle={vi.fn()} question={{ id: 1, text: 'What is Embedding?' }} />);
+    expect(await screen.findByRole('heading', { name: 'Embedding' })).toBeInTheDocument();
+    expect(screen.getAllByText('What is Embedding?')).toHaveLength(1);
   });
 });
