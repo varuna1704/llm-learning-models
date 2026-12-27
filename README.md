@@ -2,7 +2,7 @@
 
 Learn how large language models work, with 13 clickable diagrams, 14 small interactive labs, a quiz for each chapter and a tutor that searches the lessons.
 
-**Live site:** https://llm-learining-models.vercel.app
+**Live site:** https://llm-learning-models.vercel.app
 
 ![The learning map on the homepage](screenshots/home.png)
 
